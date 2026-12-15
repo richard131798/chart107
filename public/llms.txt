@@ -1,0 +1,63 @@
+# Chart107
+
+> FAA Part 107 Commercial Drone Exam Simulator, Live METAR & TAF Multi-Period Decoder, and Interactive VFR Sectional Airspace Lab. Practice 96 authentic 2026 ACS questions, 12 unannotated FAA CT-8080-2H visuals, 60-Q timed PSI mock exams, 4-page personalized Cram PDFs, Class A-G airspace rules, and 14 CFR 107.51 weather math directly in your browser with zero signup required.
+
+## Interactive Flight Deck & Exam Tools
+- [Chart107 Interactive Flight Deck](https://chart107.com/): 96 ACS questions with randomized option ordering, 12 CT-8080-2H visuals, 60-Q timed PSI mocks, live METAR + TAF multi-period decoding, interactive Class A-G airspace cross-section, URL deep-linking (`/?mode=drill`, `/?mode=mock`, `/?mode=metar`, `/?mode=airspace`), and `?embed=1` iframe widget support
+- [Live METAR & TAF Weather Lab](https://chart107.com/metar/): Real-time US aviation METAR, SPECI, and multi-period TAF parser evaluating 14 CFR 107.51 legality, lowest BKN/OVC/VV ceiling minus 500 ft AGL cap, FM/TEMPO/BECMG/PROB cloud inheritance, low-level wind shear (WS), and temp/dewpoint fog spread
+- [FAA CT-8080-2H Visual Figures Gallery](https://chart107.com/ct-8080-2h/): All 12 unannotated FAA testing supplement plates (dashed vs faded magenta Class E, Class D [-26], obstacle tower 1549 (349), Class B 30 NM ring, runway holding markings, segmented circle, 60-degree load factor vectors, airport data block, R-2508, VR1234/IR210 MTRs, wind barb, and 1-minute lat/lon grid) with direct Flight Deck drill deep-links
+- [2026 Part 107 Full Exam Pass ($29)](https://chart107.com/pricing/): One-time $29 upgrade unlocking all 96 ACS questions, 12 CT-8080-2H visuals, unlimited 60-question 2-hour timed PSI mocks, and the personalized 4-page Exam-Day Cram PDF (includes free 1-page sample PDF preview and 14-day refund guarantee)
+
+## 5 FAA Airspace Classes & Sectional Chart Guides
+- [All 5 Airspace Classes Hub](https://chart107.com/airspace/): Visual guide to Class B, C, D, E (surface vs 700 ft AGL), and Class G airspace boundaries and LAANC rules
+- [Class B Airspace (Solid Blue Rings)](https://chart107.com/airspace/class-b-airspace/): Major hub inverted wedding cake, 100/SFC vs elevated outer shelves, 30 NM Mode C veil, and LAANC limits
+- [Class C Airspace (Solid Magenta Rings)](https://chart107.com/airspace/class-c-airspace/): 5 NM surface core and 10 NM shelf (1,200 ft to 4,000 ft AGL) rules for mid-size radar hubs
+- [Class D Airspace (Dashed Blue Ring)](https://chart107.com/airspace/class-d-airspace/): Operating control tower rings, bracketed MSL ceilings ([28], [-30]), and part-time tower reversion
+- [Class E Airspace (Dashed vs Faded Magenta)](https://chart107.com/airspace/class-e-surface-airspace/): Why dashed magenta surface areas require ATC authorization while faded magenta 700 ft AGL transition areas stay Class G below 400 ft
+- [Class G Uncontrolled Airspace](https://chart107.com/airspace/class-g-uncontrolled-airspace/): Zero ATC authorization required, 400 ft above structures rule, 3 SM visibility minimum, and TFR checks
+
+## 6 FAA Part 107 ACS Exam Topics
+- [All 6 Part 107 Topics Hub](https://chart107.com/topics/): Complete breakdown of the 60-question FAA UAG exam by official Airman Certification Standards (ACS) weight
+- [14 CFR Part 107 Regulations & Waivers (15%-25%)](https://chart107.com/topics/regulations-14-cfr-107/): 55 lb limit, 100 mph (87 kt) cap, 400 ft structure rule, 10-day >$500 accident reporting, 8-hour/0.04% BAC alcohol rule, and 24-month ALC-677 currency
+- [Airspace Classification & Sectional Charts (15%-25%)](https://chart107.com/topics/airspace-sectional-charts/): Colored airspace rings, obstacle MSL/AGL tower heights, Special Use Airspace (MOA, Restricted, Prohibited), and LAANC grids
+- [Aviation Weather, METAR & TAF Decoding (11%-16%)](https://chart107.com/topics/aviation-weather-metar-taf/): 3 SM visibility, 500 ft below / 2,000 ft horizontal cloud clearance, BKN/OVC ceilings, stable vs unstable air, and thunderstorm lifecycle
+- [Loading, Center of Gravity & Load Factor (7%-11%)](https://chart107.com/topics/loading-performance-cg/): 60-degree bank = 2.0G load factor, stall speed increase, High/Hot/Humid density altitude, and aft vs forward CG stability
+- [Airport Operations, Runways & Radio Comms (35%-45% Combined)](https://chart107.com/topics/airport-operations-radio/): Magnetic runway numbering, left-hand traffic patterns, CTAF/MULTICOM 122.9 MHz, right-of-way, and 5 hazardous attitudes
+- [Night Operations, Remote ID & Ops Over People (2026 Updates)](https://chart107.com/topics/night-operations-remote-id/): 3 SM anti-collision strobe lighting, civil twilight, 14 CFR Part 89 Remote ID compliance, and Category 1-4 Operations Over People
+
+## 5 Winner-First Comparisons
+- [All 5 Part 107 Comparisons Hub](https://chart107.com/compare/): Side-by-side ROI and regulatory matchups with decisive walk-away rules
+- [Chart107 ($29) vs Pilot Institute ($159-$249)](https://chart107.com/compare/chart107-vs-pilot-institute/): Fast interactive drilling vs 15+ hours of zero-base video lectures
+- [Chart107 ($29) vs Drone Pilot Ground School ($299)](https://chart107.com/compare/chart107-vs-drone-pilot-ground-school/): $270 cost savings vs structured coaching and employer reimbursement
+- [FAA Part 107 vs TRUST Recreational Test](https://chart107.com/compare/part-107-vs-trust-recreational/): Legal intent boundary for real estate, roof checks, and monetized video
+- [LAANC Instant Approval vs FAA DroneZone](https://chart107.com/compare/laanc-vs-dronezone-waiver/): Sub-60-second automated grids vs manual 0-grid and operational waivers
+- [Class E Surface (Dashed) vs Class E 700 ft AGL (Faded)](https://chart107.com/compare/class-e-surface-vs-700-agl/): Solving the #1 sectional chart exam trap
+
+## 6 FAA Part 107 Study Briefings
+- [All 6 Study Briefings Hub](https://chart107.com/briefings/): Exam-ready regulatory breakdowns, worked numerical tables, and checklists
+- [How to Read a METAR & TAF in 60 Seconds](https://chart107.com/briefings/how-to-read-metar-for-part-107/)
+- [FAA Sectional Chart Symbols: 12 Most Tested Markings](https://chart107.com/briefings/part-107-sectional-chart-symbols-cheat-sheet/)
+- [2026 Exam Day Checklist: IACRA, FTN & PSI Testing](https://chart107.com/briefings/part-107-exam-day-checklist-psi/)
+- [Density Altitude & Load Factor Physics Guide](https://chart107.com/briefings/part-107-density-altitude-and-load-factor/)
+- [2026 FAA Remote ID & Night Flight Compliance](https://chart107.com/briefings/part-107-remote-id-and-night-flight-rules/)
+- [After Part 107: Commercial Drone Insurance & COI Guide](https://chart107.com/briefings/commercial-drone-insurance-and-first-clients/)
+
+## Agentic & Read-Only MCP Discovery
+- [AI Catalog (ARD 1.0)](https://chart107.com/.well-known/ai-catalog.json): Machine-readable catalog of Chart107 read-only FAA Part 107 MCP endpoints
+- [MCP Server Card (SEP-2127)](https://chart107.com/mcp/server-card): Tool schemas and Streamable HTTP metadata
+- [Read-Only MCP Endpoint](https://chart107.com/mcp): JSON-RPC 2.0 Streamable HTTP (`tools/list`, `tools/call`; 30 req/min/IP, strictly read-only, zero database writes)
+- Available Tools: `decode_metar`, `lookup_airspace_class`, `list_part107_topics`, `get_practice_questions`, `compare_prep_courses`, `check_vfr_weather_minimums`
+
+## Regulatory Reference Scope
+- Primary Sources: 14 CFR Part 107, 14 CFR Part 89 (Remote ID), FAA Remote Pilot Small Unmanned Aircraft Systems Study Guide (FAA-G-8082-22), FAA Airman Knowledge Testing Supplement (CT-8080-2H), FAA Advisory Circular AC 00-45 (Aviation Weather Services), Pilot's Handbook of Aeronautical Knowledge (FAA-H-8083-25C), and Aeronautical Information Manual (AIM).
+- Independence Notice: Chart107 is an independent study simulator and is not affiliated with or endorsed by the Federal Aviation Administration (FAA) or PSI Services LLC.
+
+## About, Support & Policies
+- [About Chart107](https://chart107.com/about/): Methodology, regulatory citations, and independent editorial policy
+- [Contact & Support](https://chart107.com/contact/): Unlock code support, FAA errata reports, and bulk school licensing (`flight@chart107.com`)
+- [Privacy Policy](https://chart107.com/privacy/): Browser-local storage, analytics disclosures, and GDPR/CCPA rights
+- [Terms of Service](https://chart107.com/terms/): One-time $29 Exam Pass license, aviation disclaimer, and MCP fair use
+- [14-Day Refund Policy](https://chart107.com/refund/): Full 14-day refund terms for the $29 Exam Pass and affiliate disclosure
+
+## Contact
+- Email: flight@chart107.com

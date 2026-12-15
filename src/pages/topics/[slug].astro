@@ -1,0 +1,631 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { TOPICS, QUESTIONS, type TopicSpec, type TopicSlug } from '../../data/part107';
+import { CT8080_FIGURES } from '../../lib/ct8080-figures';
+
+export function getStaticPaths() {
+  return TOPICS.map((topic) => ({
+    params: { slug: topic.slug },
+    props: { topic },
+  }));
+}
+
+interface Props {
+  topic: TopicSpec;
+}
+
+const { topic } = Astro.props;
+
+const titleMap: Record<TopicSlug, string> = {
+  'regulations-14-cfr-107': 'FAA Part 107 Regulations Study Guide & Rules (2026)',
+  'airspace-sectional-charts': 'Part 107 Airspace & Sectional Charts (2026) | Chart107',
+  'aviation-weather-metar-taf': 'Part 107 Weather & METAR Study Guide (2026) | Chart107',
+  'loading-performance-cg': 'Part 107 Loading, Load Factor & Density Altitude (2026)',
+  'airport-operations-radio': 'Part 107 Airport Ops, CTAF & Runways (2026) | Chart107',
+  'night-operations-remote-id': 'Part 107 Night Ops, Anti-Collision & Remote ID (2026)',
+};
+
+const acsDomainMap: Record<TopicSlug, string> = {
+  'regulations-14-cfr-107': 'FAA ACS Area I (UA.I.A - UA.I.G)',
+  'airspace-sectional-charts': 'FAA ACS Area II (UA.II.A - UA.II.B)',
+  'aviation-weather-metar-taf': 'FAA ACS Area III (UA.III.A - UA.III.B)',
+  'loading-performance-cg': 'FAA ACS Area IV (UA.IV.A)',
+  'airport-operations-radio': 'FAA ACS Area V (UA.V.A - UA.V.G)',
+  'night-operations-remote-id': 'FAA ACS 2026 Updates (§107.29, §107.110 & Part 89)',
+};
+
+const pageTitle = titleMap[topic.slug];
+const pageDesc = topic.metaDesc;
+const acsCode = acsDomainMap[topic.slug];
+
+// STRICTLY filter static preview questions by tier === 'free' (zero Pro leakage!)
+const topicAllQuestions = QUESTIONS.filter((q) => q.topic === topic.slug);
+const topicFreeQuestions = topicAllQuestions.filter((q) => q.tier === 'free');
+const proCount = topicAllQuestions.length - topicFreeQuestions.length;
+const sampleQuestions = topicFreeQuestions.slice(0, 4);
+
+const siblings = TOPICS.filter((t) => t.slug !== topic.slug);
+const dronePilotGs = SITE.defaultAffiliates.find((a) => a.slug === 'dronepilotgs');
+const showPerfCalculator = topic.slug === 'loading-performance-cg';
+
+const articleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: topic.name,
+  description: pageDesc,
+  url: `${SITE.url}/topics/${topic.slug}/`,
+  author: { '@type': 'Organization', name: SITE.name },
+  publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Exam Topics', item: `${SITE.url}/topics/` },
+    { '@type': 'ListItem', position: 3, name: topic.shortName, item: `${SITE.url}/topics/${topic.slug}/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: topic.faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const topicNextSteps = [
+  {
+    href: `/?mode=drill&topic=${topic.slug}`,
+    label: 'Interactive Flight Deck',
+    title: `Drill ${topic.shortName} Questions Live`,
+    desc: `Run timed browser practice on ${topic.shortName} with instant 14 CFR citations.`,
+  },
+  {
+    href: topic.slug === 'aviation-weather-metar-taf' ? '/metar/' : '/ct-8080-2h/',
+    label: topic.slug === 'aviation-weather-metar-taf' ? 'Live Weather Parser' : 'Visual Supplement · 12 Plates',
+    title: topic.slug === 'aviation-weather-metar-taf' ? 'METAR & TAF Go/No-Go Decoder' : 'FAA CT-8080-2H Visual Figures Guide',
+    desc:
+      topic.slug === 'aviation-weather-metar-taf'
+        ? 'Decode raw METARs and multi-period TAFs against 14 CFR 107.51 visibility and ceilings.'
+        : 'Study all 12 unannotated FAA sectional, runway, wind barb, and vector plates.',
+  },
+  {
+    href: '/pricing/',
+    label: `${SITE.priceDisplay} One-Time Pass`,
+    title: 'Unlock 96-Q Bank, 60-Q Mocks & 4-Page PDF',
+    desc: 'Get unlimited 2-hour PSI simulations and your personalized missed-questions Cram PDF.',
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  pageType="guide"
+  nextSteps={topicNextSteps}
+  jsonLd={[articleLd, breadcrumbLd, faqLd]}
+>
+  <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 space-y-10" data-track-sec="topic_detail_hero">
+    <!-- Breadcrumb + Header -->
+    <header class="space-y-4">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-xs" style="color: var(--ink-secondary);">
+        <a href="/" class="hover:underline" style="color: var(--accent);">Home</a>
+        <span>/</span>
+        <a href="/topics/" class="hover:underline" style="color: var(--accent);">Exam Topics</a>
+        <span>/</span>
+        <span style="color: var(--ink-primary); font-weight: 600;">{topic.shortName}</span>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase border"
+          style="background: var(--surface-glass); border-color: var(--border-glass); color: var(--accent);"
+        >
+          {acsCode}
+        </span>
+        <span class="rounded-full px-3 py-1 font-mono text-[11px] font-bold" style="background: var(--ok-bg); color: var(--ok-ink);">
+          {topic.examWeight}
+        </span>
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight" style="color: var(--ink-primary);">
+        {topic.name}
+      </h1>
+
+      <!-- Front-Loaded Study Strategy -->
+      <p class="text-sm sm:text-base leading-relaxed max-w-3xl font-medium" style="color: var(--ink-primary);">
+        {topic.uniqueIntro}
+      </p>
+
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a
+          href={`/?mode=drill&topic=${topic.slug}`}
+          class="ui-btn-primary rounded-xl px-5 py-3 text-sm font-extrabold"
+        >
+          Practice {topic.shortName} Questions Live →
+        </a>
+        {topic.slug === 'aviation-weather-metar-taf' && (
+          <a
+            href="/metar/"
+            class="glass-pill-btn rounded-xl px-4 py-3 font-mono text-xs font-bold"
+            style="color: var(--ink-primary);"
+          >
+            Open Live METAR &amp; TAF Decoder →
+          </a>
+        )}
+        {topic.slug === 'airspace-sectional-charts' && (
+          <a
+            href="/airspace/"
+            class="glass-pill-btn rounded-xl px-4 py-3 font-mono text-xs font-bold"
+            style="color: var(--ink-primary);"
+          >
+            Inspect Class B-G Airspace Matrix →
+          </a>
+        )}
+      </div>
+    </header>
+
+    <!-- Key Rules, Formulas & Numbers Table -->
+    <section class="space-y-3" data-track-sec="topic_rules_table">
+      <div class="space-y-1">
+        <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+          EXACT FAA NUMBERS &amp; FORMULAS
+        </div>
+        <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+          Must-Know {topic.shortName} Rules Table
+        </h2>
+      </div>
+
+      <div class="glass-island-strong overflow-x-auto rounded-2xl" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b" style="border-color: var(--divider); color: var(--ink-primary);">
+              <th class="px-4 py-3 font-bold">Rule / Concept</th>
+              <th class="px-4 py-3 font-bold">Exact Exam Standard</th>
+              <th class="px-4 py-3 font-bold whitespace-nowrap">FAA Citation</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color: var(--divider); color: var(--ink-secondary);">
+            {topic.keyRules.map((row) => (
+              <tr>
+                <td class="px-4 py-3.5 font-bold" style="color: var(--ink-primary);">{row.rule}</td>
+                <td class="px-4 py-3.5 font-medium" style="color: var(--ink-primary);">{row.value}</td>
+                <td class="px-4 py-3.5 font-mono text-xs whitespace-nowrap" style="color: var(--accent);">{row.citation}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Interactive Density Altitude & Bank-Angle Load Factor Mini-Calculator (Loading & Performance topic) -->
+    {showPerfCalculator && (
+      <section
+        class="glass-island-strong rounded-2xl p-5 sm:p-7 space-y-5"
+        style="background: var(--surface-glass); border-color: var(--border-glass);"
+        data-track-sec="topic_perf_calculator"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+              INTERACTIVE PART 107 PHYSICS LAB
+            </div>
+            <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+              Density Altitude &amp; Bank-Angle Load Factor Calculator
+            </h2>
+          </div>
+          <span class="font-mono text-[11px] px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">
+            ISA Baseline: 15°C / 29.92 inHg
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Left: Density Altitude Calculator -->
+          <div class="rounded-2xl p-4 border space-y-3" style="background: var(--glass-bg); border-color: var(--divider);">
+            <div class="font-mono text-xs font-bold uppercase" style="color: var(--accent);">
+              1. Density Altitude Estimator
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 text-xs">
+              <label class="space-y-1">
+                <span class="block font-semibold" style="color: var(--ink-secondary);">Field Elev (ft)</span>
+                <input
+                  id="calc-elev"
+                  name="field_elevation_ft"
+                  type="number"
+                  min="-200"
+                  max="14000"
+                  step="100"
+                  value="5000"
+                  class="w-full rounded-xl px-2.5 py-2 font-mono text-xs border"
+                  style="background: var(--input-bg); border-color: var(--divider); color: var(--ink-primary);"
+                />
+              </label>
+              <label class="space-y-1">
+                <span class="block font-semibold" style="color: var(--ink-secondary);">Temp (°C)</span>
+                <input
+                  id="calc-temp"
+                  name="ambient_temp_c"
+                  type="number"
+                  min="-30"
+                  max="50"
+                  step="1"
+                  value="30"
+                  class="w-full rounded-xl px-2.5 py-2 font-mono text-xs border"
+                  style="background: var(--input-bg); border-color: var(--divider); color: var(--ink-primary);"
+                />
+              </label>
+              <label class="space-y-1">
+                <span class="block font-semibold" style="color: var(--ink-secondary);">Altimeter (inHg)</span>
+                <input
+                  id="calc-baro"
+                  name="altimeter_inhg"
+                  type="number"
+                  min="28.00"
+                  max="31.00"
+                  step="0.02"
+                  value="29.72"
+                  class="w-full rounded-xl px-2.5 py-2 font-mono text-xs border"
+                  style="background: var(--input-bg); border-color: var(--divider); color: var(--ink-primary);"
+                />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <div class="rounded-xl p-3 border" style="background: var(--input-bg); border-color: var(--divider);">
+                <div class="font-mono text-[10px] uppercase" style="color: var(--ink-muted);">Pressure Altitude</div>
+                <div id="calc-pa-out" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--ink-primary);">5,200 ft</div>
+              </div>
+              <div class="rounded-xl p-3 border" style="background: var(--input-bg); border-color: var(--divider);">
+                <div class="font-mono text-[10px] uppercase" style="color: var(--ink-muted);">Density Altitude</div>
+                <div id="calc-da-out" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--warn-ink);">8,200 ft</div>
+              </div>
+            </div>
+            <p id="calc-da-note" class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+              ISA temp at 5,200 ft PA is 4.6°C (+25.4°C above standard): thin air cuts rotor thrust and battery endurance.
+            </p>
+          </div>
+
+          <!-- Right: Bank-Angle Load Factor Calculator -->
+          <div class="rounded-2xl p-4 border space-y-3" style="background: var(--glass-bg); border-color: var(--divider);">
+            <div class="font-mono text-xs font-bold uppercase" style="color: var(--accent);">
+              2. Level-Turn Load Factor &amp; Stall Speed
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <label class="space-y-1">
+                <span class="block font-semibold" style="color: var(--ink-secondary);">Drone Weight (lbs)</span>
+                <input
+                  id="calc-weight"
+                  name="drone_weight_lbs"
+                  type="number"
+                  min="0.5"
+                  max="54.9"
+                  step="0.5"
+                  value="15"
+                  class="w-full rounded-xl px-2.5 py-2 font-mono text-xs border"
+                  style="background: var(--input-bg); border-color: var(--divider); color: var(--ink-primary);"
+                />
+              </label>
+              <label class="space-y-1">
+                <span class="block font-semibold" style="color: var(--ink-secondary);">Bank Angle: <strong id="calc-bank-lbl">60°</strong></span>
+                <input
+                  id="calc-bank"
+                  name="bank_angle_deg"
+                  type="range"
+                  min="0"
+                  max="75"
+                  step="5"
+                  value="60"
+                  class="w-full accent-[var(--accent)] mt-2 cursor-pointer"
+                />
+              </label>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <div class="rounded-xl p-2.5 border" style="background: var(--input-bg); border-color: var(--divider);">
+                <div class="font-mono text-[10px] uppercase" style="color: var(--ink-muted);">Load Factor</div>
+                <div id="calc-g-out" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--accent);">2.00 G</div>
+              </div>
+              <div class="rounded-xl p-2.5 border" style="background: var(--input-bg); border-color: var(--divider);">
+                <div class="font-mono text-[10px] uppercase" style="color: var(--ink-muted);">Effective Load</div>
+                <div id="calc-load-out" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--ink-primary);">30.0 lbs</div>
+              </div>
+              <div class="rounded-xl p-2.5 border" style="background: var(--input-bg); border-color: var(--divider);">
+                <div class="font-mono text-[10px] uppercase" style="color: var(--ink-muted);">Stall Speed</div>
+                <div id="calc-stall-out" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--warn-ink);">+41%</div>
+              </div>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+              Formula: <code class="font-mono">G = 1 / cos(bank)</code> · <code class="font-mono">Stall Multiplier = sqrt(G)</code>. Exceeding Critical Angle of Attack stalls the wing at any airspeed.
+            </p>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- Worked Sample Exam Questions (Strictly FREE tier only) -->
+    <section class="space-y-4" data-track-sec="topic_sample_questions">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            WORKED FREE PRACTICE QUESTIONS ({sampleQuestions.length} FREE · +{proCount} PRO IN BANK)
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+            Test Yourself on {topic.shortName}
+          </h2>
+        </div>
+        <a href={`/?mode=drill&topic=${topic.slug}`} class="font-mono text-xs font-bold hover:underline" style="color: var(--accent);">
+          Launch Timed Interactive Mode →
+        </a>
+      </div>
+
+      <div class="space-y-4">
+        {sampleQuestions.map((q, idx) => {
+          const fig = q.figureId ? CT8080_FIGURES[q.figureId] : null;
+          return (
+            <article class="glass-island-strong rounded-2xl p-5 sm:p-6 space-y-3" style="background: var(--surface-glass); border-color: var(--border-glass);">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold uppercase" style="color: var(--accent);">
+                  Question {idx + 1} · {q.cfrRef}
+                </span>
+                <span class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded" style="background: var(--ok-bg); color: var(--ok-ink);">
+                  Free Bank
+                </span>
+              </div>
+
+              {fig && (
+                <div class="c107-figure-wrap rounded-xl overflow-hidden border" style="border-color: var(--divider); background: var(--input-bg);">
+                  <div class="px-3 py-1 font-mono text-[10px] font-bold uppercase border-b" style="color: var(--accent); border-color: var(--divider);">
+                    {fig.caption}
+                  </div>
+                  <div class="p-2 max-w-lg mx-auto c107-figure-stage" set:html={fig.svg} />
+                </div>
+              )}
+
+              {q.metarSample && (
+                <div class="rounded-xl px-3.5 py-2.5 font-mono text-xs font-bold overflow-x-auto border" style="background: var(--input-bg); border-color: var(--divider); color: var(--accent);">
+                  {q.metarSample}
+                </div>
+              )}
+
+              <p class="text-sm sm:text-base font-bold leading-snug" style="color: var(--ink-primary);">
+                {q.question}
+              </p>
+
+              <ol class="space-y-1.5 text-xs sm:text-sm" style="color: var(--ink-secondary);">
+                {q.options.map((opt, oi) => (
+                  <li class="rounded-lg px-3 py-2 border" style="background: var(--glass-bg); border-color: var(--divider);">
+                    <span class="font-mono font-bold mr-2" style="color: var(--ink-primary);">
+                      {String.fromCharCode(65 + oi)}.
+                    </span>
+                    {opt}
+                  </li>
+                ))}
+              </ol>
+
+              <details class="rounded-xl p-3.5 border" style="background: var(--ok-bg); border-color: var(--ok-border);">
+                <summary class="cursor-pointer font-mono text-xs font-bold" style="color: var(--ok-ink);">
+                  Show Official Answer &amp; Rationale
+                </summary>
+                <p class="mt-2 text-xs sm:text-sm leading-relaxed" style="color: var(--ink-primary);">
+                  <strong>Answer: {String.fromCharCode(65 + q.correctIndex)} ({q.options[q.correctIndex]}).</strong> {q.explanation}
+                </p>
+              </details>
+            </article>
+          );
+        })}
+      </div>
+
+      <!-- Primary Drill CTA Strip -->
+      <div
+        class="glass-island-strong rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+        style="background: var(--accent-soft); border: 1px solid var(--accent);"
+      >
+        <div class="space-y-1">
+          <div class="text-base font-extrabold" style="color: var(--ink-primary);">
+            Ready to Drill All {topicAllQuestions.length} {topic.shortName} Questions?
+          </div>
+          <p class="text-xs sm:text-sm" style="color: var(--ink-secondary);">
+            Score 85%+ consistently in this domain before paying $175 at your PSI testing center.
+          </p>
+        </div>
+        <a
+          href={`/?mode=drill&topic=${topic.slug}`}
+          class="ui-btn-primary shrink-0 rounded-xl px-5 py-3 text-xs sm:text-sm font-extrabold"
+        >
+          Practice {topic.shortName} Questions Live →
+        </a>
+      </div>
+    </section>
+
+    <!-- Who Should Skip Extra Study Here -->
+    <section
+      class="glass-island-strong rounded-2xl p-5 sm:p-6 space-y-2"
+      style="background: var(--warn-bg); border: 1px solid var(--warn-border);"
+      data-track-sec="topic_who_should_skip"
+    >
+      <div class="font-mono text-xs font-bold uppercase tracking-wider" style="color: var(--warn-ink);">
+        Who Should Skip Extra Study Here
+      </div>
+      <p class="text-sm leading-relaxed" style="color: var(--ink-primary);">
+        {topic.whoShouldSkip}
+      </p>
+    </section>
+
+    <!-- Contextual Conversion Strip: Primary $29 Exam Pass + Secondary Video Course Partner -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4" data-track-sec="topic_partner_card">
+      <div
+        class="glass-island-strong rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+        style="background: var(--accent-soft); border: 1.5px solid var(--accent);"
+      >
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full" style="background: var(--accent); color: var(--accent-ink);">
+              2026 Full Exam Pass
+            </span>
+            <span class="font-mono text-xs font-bold" style="color: var(--ink-primary);">{SITE.priceDisplay} one-time</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-extrabold" style="color: var(--ink-primary);">
+            Unlock All {topicAllQuestions.length} {topic.shortName} Drills + 60-Q PSI Mocks
+          </h3>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+            Includes all 96 ACS questions, 12 CT-8080-2H visual plates, unlimited 2-hour timed PSI mocks, and the personalized 4-page Cram PDF with 14-day refund guarantee.
+          </p>
+        </div>
+        <a
+          href="/pricing/"
+          class="ui-btn-primary spring-press block text-center rounded-xl px-4 py-2.5 text-xs sm:text-sm font-extrabold"
+        >
+          Unlock {SITE.priceDisplay} 2026 Full Exam Pass →
+        </a>
+      </div>
+
+      {dronePilotGs && (
+        <div
+          class="glass-island-strong rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+          style="background: var(--surface-glass); border-color: var(--border-glass);"
+        >
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent);">
+                {dronePilotGs.badge}
+              </span>
+              <span class="font-mono text-[11px]" style="color: var(--ink-secondary);">{dronePilotGs.priceHint}</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-extrabold" style="color: var(--ink-primary);">
+              Prefer Video Lessons &amp; Live Instructor Coaching?
+            </h3>
+            <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+              {dronePilotGs.name}: {dronePilotGs.desc}
+            </p>
+            <p class="text-[11px]" style="color: var(--ink-muted);">
+              FTC Disclosure: Partner link. Chart107 may earn a referral fee at zero additional cost to you.
+            </p>
+          </div>
+          <a
+            href="/api/go?p=dronepilotgs&pos=topic_page"
+            rel="sponsored nofollow noopener"
+            target="_blank"
+            class="glass-pill-btn spring-press block text-center rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold"
+          >
+            {dronePilotGs.ctaLabel}
+          </a>
+        </div>
+      )}
+    </section>
+
+    <!-- Other Exam Topics -->
+    <section class="space-y-3" data-track-sec="topic_siblings">
+      <h2 class="text-lg sm:text-xl font-extrabold" style="color: var(--ink-primary);">
+        Explore Other Part 107 Exam Domains
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {siblings.map((sib) => (
+          <a
+            href={`/topics/${sib.slug}/`}
+            class="glass-island rounded-xl p-4 block hover:opacity-90 transition"
+          >
+            <div class="font-mono text-[10px] font-bold uppercase" style="color: var(--accent);">{sib.examWeight}</div>
+            <div class="text-sm font-extrabold mt-1" style="color: var(--ink-primary);">{sib.shortName} →</div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="space-y-3" data-track-sec="topic_detail_faq">
+      <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+        {topic.shortName} FAQ
+      </h2>
+      <div class="space-y-2.5">
+        {topic.faqs.map((faq) => (
+          <details class="glass-island rounded-xl p-5" open>
+            <summary class="cursor-pointer font-bold text-sm sm:text-base list-none flex items-center justify-between gap-2" style="color: var(--ink-primary);">
+              <span>{faq.q}</span>
+              <span class="font-mono text-xs" style="color: var(--accent);">+</span>
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </section>
+
+  {showPerfCalculator && (
+    <script>
+      import { markLivePreviewOnce, trackEvent } from '@mf/core/client/checkout';
+
+      const elevEl = document.getElementById('calc-elev') as HTMLInputElement | null;
+      const tempEl = document.getElementById('calc-temp') as HTMLInputElement | null;
+      const baroEl = document.getElementById('calc-baro') as HTMLInputElement | null;
+      const paOut = document.getElementById('calc-pa-out');
+      const daOut = document.getElementById('calc-da-out');
+      const daNote = document.getElementById('calc-da-note');
+
+      const weightEl = document.getElementById('calc-weight') as HTMLInputElement | null;
+      const bankEl = document.getElementById('calc-bank') as HTMLInputElement | null;
+      const bankLbl = document.getElementById('calc-bank-lbl');
+      const gOut = document.getElementById('calc-g-out');
+      const loadOut = document.getElementById('calc-load-out');
+      const stallOut = document.getElementById('calc-stall-out');
+
+      let trackedPerf = false;
+
+      function updatePerf(fromUser = false) {
+        const elev = Number(elevEl?.value || 0);
+        const tempC = Number(tempEl?.value || 15);
+        const baro = Number(baroEl?.value || 29.92);
+
+        const pa = Math.round(elev + (29.92 - baro) * 1000);
+        const isaTemp = 15 - (pa / 1000) * 2;
+        const da = Math.round(pa + 120 * (tempC - isaTemp));
+
+        if (paOut) paOut.textContent = `${pa.toLocaleString()} ft`;
+        if (daOut) {
+          daOut.textContent = `${da.toLocaleString()} ft`;
+          daOut.style.color = da >= 6000 ? 'var(--err-ink)' : da >= 3000 ? 'var(--warn-ink)' : 'var(--ok-ink)';
+        }
+        if (daNote) {
+          const delta = tempC - isaTemp;
+          const sign = delta >= 0 ? '+' : '';
+          daNote.textContent =
+            `ISA temp at ${pa.toLocaleString()} ft PA is ${isaTemp.toFixed(1)}°C (${sign}${delta.toFixed(1)}°C vs standard): ` +
+            (da >= 6000
+              ? 'HIGH density altitude: expect sharply reduced lift, slower climb, and shorter LiPo flight time.'
+              : da >= 3000
+                ? 'Moderate density altitude: budget extra battery reserve and reduce heavy payload margin.'
+                : 'Dense air conditions: favorable rotor lift (still watch cold LiPo voltage sag).');
+        }
+
+        const weight = Math.max(0.5, Number(weightEl?.value || 15));
+        const bank = Math.min(75, Math.max(0, Number(bankEl?.value || 60)));
+        const rad = (bank * Math.PI) / 180;
+        const loadFactor = 1 / Math.cos(rad);
+        const effLoad = weight * loadFactor;
+        const stallPct = Math.round((Math.sqrt(loadFactor) - 1) * 100);
+
+        if (bankLbl) bankLbl.textContent = `${bank}°`;
+        if (gOut) gOut.textContent = `${loadFactor.toFixed(2)} G`;
+        if (loadOut) loadOut.textContent = `${effLoad.toFixed(1)} lbs`;
+        if (stallOut) {
+          stallOut.textContent = `+${stallPct}%`;
+          stallOut.style.color = bank >= 60 ? 'var(--err-ink)' : bank >= 45 ? 'var(--warn-ink)' : 'var(--ok-ink)';
+        }
+
+        if (fromUser && !trackedPerf) {
+          trackedPerf = true;
+          markLivePreviewOnce('perf_calc');
+          trackEvent('perf_calc_use', `da:${da}_bank:${bank}`);
+        }
+      }
+
+      [elevEl, tempEl, baroEl, weightEl, bankEl].forEach((el) => {
+        el?.addEventListener('input', () => updatePerf(true));
+      });
+      updatePerf(false);
+    </script>
+  )}
+</BaseLayout>

@@ -1,0 +1,289 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { TOPICS, QUESTIONS, type TopicSlug } from '../../data/part107';
+
+const pageTitle = 'FAA Part 107 Exam Topics & ACS Study Guides | Chart107';
+const pageDesc =
+  'Master all 6 FAA Part 107 UAG exam domains: 14 CFR regulations, airspace charts, METAR/TAF weather, loading/CG, airport ops, and 2026 Night & Remote ID rules.';
+
+const acsCodes: Record<TopicSlug, string> = {
+  'regulations-14-cfr-107': 'ACS Area I (UA.I)',
+  'airspace-sectional-charts': 'ACS Area II (UA.II)',
+  'aviation-weather-metar-taf': 'ACS Area III (UA.III)',
+  'loading-performance-cg': 'ACS Area IV (UA.IV)',
+  'airport-operations-radio': 'ACS Area V (UA.V)',
+  'night-operations-remote-id': 'ACS 2026 Updates (Part 89 & §107.29)',
+};
+
+const topicCards = TOPICS.map((t) => {
+  const allQs = QUESTIONS.filter((q) => q.topic === t.slug);
+  const freeQs = allQs.filter((q) => q.tier === 'free');
+  const figCount = allQs.filter((q) => Boolean(q.figureId)).length;
+  return {
+    ...t,
+    acsCode: acsCodes[t.slug],
+    totalCount: allQs.length,
+    freeCount: freeQs.length,
+    proCount: allQs.length - freeQs.length,
+    figCount,
+    topTrap: t.keyRules[0],
+  };
+});
+
+const dronePilotGs = SITE.defaultAffiliates.find((a) => a.slug === 'dronepilotgs');
+
+const faqs = [
+  {
+    q: 'How many questions are on the 2026 FAA Part 107 exam and what score passes?',
+    a: 'The official FAA Unmanned Aircraft General (UAG) test contains 60 multiple-choice questions (3 options each: A, B, C) with a 2-hour time limit. You must score at least 70% (42 correct answers out of 60) to pass.',
+  },
+  {
+    q: 'Which Part 107 exam topics carry the highest percentage weight?',
+    a: 'Operations (airport radio, traffic patterns, ADM, emergency procedures, and night/Remote ID updates) accounts for 35%-45% combined, followed by Regulations (15%-25%) and Airspace Classification & Sectional Charts (15%-25%).',
+  },
+  {
+    q: 'Do I need to memorize every FAR section number word-for-word?',
+    a: 'No. The FAA tests practical thresholds (55 lbs, 400 ft AGL, 3 SM visibility, 500 ft below clouds, 10-day reporting, 8 hr / 0.04% BAC) and chart/METAR scenarios rather than rote CFR numbering.',
+  },
+];
+
+const collectionLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'FAA Part 107 Exam Topics & Study Guides',
+  url: `${SITE.url}/topics/`,
+  description: pageDesc,
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: TOPICS.map((t, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: t.name,
+      url: `${SITE.url}/topics/${t.slug}/`,
+    })),
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Exam Topics', item: `${SITE.url}/topics/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  pageType="hub"
+  jsonLd={[collectionLd, breadcrumbLd, faqLd]}
+>
+  <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 space-y-10" data-track-sec="topics_hub_hero">
+    <!-- Breadcrumb + Header -->
+    <header class="space-y-3">
+      <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-mono text-xs" style="color: var(--ink-secondary);">
+        <a href="/" class="hover:underline" style="color: var(--accent);">Home</a>
+        <span>/</span>
+        <span style="color: var(--ink-primary); font-weight: 600;">Exam Topics</span>
+      </nav>
+
+      <div
+        class="inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider border"
+        style="background: var(--surface-glass); border-color: var(--border-glass); color: var(--accent);"
+      >
+        2026 FAA UAG AIRMAN CERTIFICATION STANDARDS (ACS)
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight" style="color: var(--ink-primary);">
+        FAA Part 107 Exam Topics, Weights &amp; Targeted Drills
+      </h1>
+
+      <p class="max-w-3xl text-sm sm:text-base leading-relaxed" style="color: var(--ink-secondary);">
+        Focus your study hours where the FAA assigns the most points. Every topic guide below maps official ACS weights, exact numeric rules, high-miss exam traps, and direct links to our 96-question live browser drill bank.
+      </p>
+    </header>
+
+    <!-- Official 2026 PSI Exam Blueprint Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-track-sec="topics_exam_stats">
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Exam Length</div>
+        <div class="font-mono text-lg font-extrabold mt-1" style="color: var(--ink-primary);">60 Questions</div>
+      </div>
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Passing Score</div>
+        <div class="font-mono text-lg font-extrabold mt-1" style="color: var(--ok-ink);">70% (42/60)</div>
+      </div>
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Time Allowed</div>
+        <div class="font-mono text-lg font-extrabold mt-1" style="color: var(--ink-primary);">2.0 Hours</div>
+      </div>
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">PSI Testing Fee</div>
+        <div class="font-mono text-lg font-extrabold mt-1" style="color: var(--ink-primary);">$175 / Attempt</div>
+      </div>
+    </div>
+
+    <!-- 2026 ACS Blueprint & Bank Coverage Summary Table -->
+    <section class="space-y-3" data-track-sec="topics_blueprint_table">
+      <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+        2026 FAA UAG Blueprint &amp; Chart107 Bank Distribution (96 Qs)
+      </h2>
+      <div class="glass-island-strong overflow-x-auto rounded-2xl" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b" style="border-color: var(--divider); color: var(--ink-primary);">
+              <th class="px-4 py-3 font-bold">ACS Domain</th>
+              <th class="px-4 py-3 font-bold">Official Weight</th>
+              <th class="px-4 py-3 font-bold">Free / Pro Bank</th>
+              <th class="px-4 py-3 font-bold">CT-8080-2H Figures</th>
+              <th class="px-4 py-3 font-bold">Highest-Yield Rule</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color: var(--divider); color: var(--ink-secondary);">
+            {topicCards.map((t) => (
+              <tr>
+                <td class="px-4 py-3 font-bold whitespace-nowrap" style="color: var(--ink-primary);">
+                  <a href={`/topics/${t.slug}/`} class="hover:underline" style="color: var(--accent);">{t.shortName}</a>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap" style="color: var(--ink-primary);">{t.examWeight}</td>
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{t.freeCount} Free / {t.proCount} Pro ({t.totalCount})</td>
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{t.figCount > 0 ? `${t.figCount} SVG Figures` : 'Text / CFR'}</td>
+                <td class="px-4 py-3 text-xs">{t.topTrap ? `${t.topTrap.rule}: ${t.topTrap.value}` : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 Topic Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5" data-track-sec="topics_grid">
+      {topicCards.map((topic) => (
+        <article
+          class="glass-island-strong rounded-2xl p-6 flex flex-col justify-between gap-4"
+          style="background: var(--surface-glass); border-color: var(--border-glass);"
+        >
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-md" style="background: var(--accent-soft); color: var(--accent);">
+                {topic.acsCode}
+              </span>
+              <span class="font-mono text-xs font-extrabold" style="color: var(--ink-primary);">
+                {topic.examWeight}
+              </span>
+            </div>
+
+            <h2 class="text-lg sm:text-xl font-extrabold leading-snug" style="color: var(--ink-primary);">
+              <a href={`/topics/${topic.slug}/`} class="hover:underline">{topic.name}</a>
+            </h2>
+
+            <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+              {topic.uniqueIntro}
+            </p>
+
+            {topic.topTrap && (
+              <div class="rounded-xl p-3 border text-xs" style="background: var(--glass-bg); border-color: var(--divider);">
+                <div class="font-mono text-[10px] font-bold uppercase" style="color: var(--accent);">
+                  Key Threshold ({topic.topTrap.citation})
+                </div>
+                <div class="font-semibold mt-0.5" style="color: var(--ink-primary);">
+                  {topic.topTrap.rule}: {topic.topTrap.value}
+                </div>
+              </div>
+            )}
+
+            <div class="flex items-center gap-3 font-mono text-[11px]" style="color: var(--ink-secondary);">
+              <span>{topic.freeCount} Free Drills</span>
+              <span>·</span>
+              <span>{topic.totalCount} Total Bank Questions</span>
+              <span>·</span>
+              <span>{topic.keyRules.length} Core Rules</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t" style="border-color: var(--divider);">
+            <a
+              href={`/topics/${topic.slug}/`}
+              class="ui-btn-primary rounded-xl px-4 py-2 text-xs font-bold"
+            >
+              Read {topic.shortName} Guide →
+            </a>
+            <a
+              href={`/?mode=drill&topic=${topic.slug}`}
+              class="glass-pill-btn rounded-xl px-3.5 py-2 font-mono text-xs font-bold"
+              style="color: var(--ink-primary);"
+            >
+              Practice Live →
+            </a>
+          </div>
+        </article>
+      ))}
+    </section>
+
+    <!-- Contextual Affiliate Card (Drone Pilot Ground School) -->
+    {dronePilotGs && (
+      <section
+        class="glass-island-strong rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+        style="background: var(--surface-glass); border-color: var(--border-glass);"
+        data-track-sec="topics_hub_partner"
+      >
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent);">
+              {dronePilotGs.badge}
+            </span>
+            <span class="font-mono text-[11px]" style="color: var(--ink-secondary);">{dronePilotGs.priceHint}</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-extrabold" style="color: var(--ink-primary);">
+            Prefer a Full Instructor-Coached Video Academy?
+          </h3>
+          <p class="text-xs sm:text-sm max-w-2xl leading-relaxed" style="color: var(--ink-secondary);">
+            {dronePilotGs.name}: {dronePilotGs.desc}
+          </p>
+          <p class="text-[11px]" style="color: var(--ink-muted);">
+            FTC Disclosure: Partner link. Chart107 may earn a referral fee at zero additional cost to you.
+          </p>
+        </div>
+        <a
+          href="/api/go?p=dronepilotgs&pos=topics_hub"
+          rel="sponsored nofollow noopener"
+          target="_blank"
+          class="ui-btn-primary shrink-0 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold"
+        >
+          {dronePilotGs.ctaLabel}
+        </a>
+      </section>
+    )}
+
+    <!-- FAQ -->
+    <section class="space-y-3" data-track-sec="topics_hub_faq">
+      <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+        FAA Part 107 Exam Structure FAQ
+      </h2>
+      <div class="space-y-2.5">
+        {faqs.map((faq) => (
+          <details class="glass-island rounded-xl p-5" open>
+            <summary class="cursor-pointer font-bold text-sm sm:text-base list-none flex items-center justify-between gap-2" style="color: var(--ink-primary);">
+              <span>{faq.q}</span>
+              <span class="font-mono text-xs" style="color: var(--accent);">+</span>
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </section>
+</BaseLayout>

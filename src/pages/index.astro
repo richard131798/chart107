@@ -1,0 +1,475 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Part107SpatialLab from '../components/Part107SpatialLab.astro';
+import { SITE } from '../config/site';
+import { AIRSPACE_CLASSES, BRIEFINGS, COMPARISONS, TOPICS } from '../data/part107';
+import { buildHomeJsonLd } from '@mf/core/client/home-schema';
+
+const homeJsonLd = buildHomeJsonLd(SITE);
+
+const rapidThresholds = [
+  { rule: 'Max Takeoff Weight', limit: 'Strictly < 55 lbs (54.99 lbs max incl. payload)', cite: '14 CFR §107.3' },
+  { rule: 'Max Altitude', limit: '400 ft AGL (or +400 ft over structure within 400 ft in Class G)', cite: '14 CFR §107.51(b)' },
+  { rule: 'Max Groundspeed', limit: '100 mph (87 knots)', cite: '14 CFR §107.51(a)' },
+  { rule: 'Visibility & Clouds', limit: '>= 3 SM visibility; 500 ft below & 2,000 ft horiz from clouds', cite: '14 CFR §107.51(c-d)' },
+  { rule: 'Night & Twilight', limit: '3 SM anti-collision strobe + current night training (no waiver)', cite: '14 CFR §107.29' },
+  { rule: 'Alcohol & Reporting', limit: '8 hrs & <0.04% BAC; report serious injury or >$500 prop in 10 days', cite: '§91.17 / §107.9' },
+  { rule: 'Remote ID & Currency', limit: 'Standard RID / Broadcast Module / FRIA; ALC-677 every 24 months', cite: 'Part 89 / §107.65' },
+];
+
+const homeFaqs = [
+  {
+    q: 'What score do I need to pass the 2026 FAA Part 107 UAG knowledge test?',
+    a: 'You must score at least 70% (42 correct answers out of 60 three-option questions) within the 2-hour PSI exam limit. The PSI testing center fee is $175 per attempt, with a mandatory 14-day waiting period after a failed attempt.',
+  },
+  {
+    q: 'Does Chart107 work for both METARs and multi-period TAFs?',
+    a: 'Yes. Both the Flight Deck METAR/TAF tab and /metar/ decode raw METAR, SPECI, and TAF strings, stripping RMK remarks cleanly, parsing fractional/M visibility (M1/4SM, 1 1/2SM, P6SM), and evaluating each FM/TEMPO/BECMG/WS block against 14 CFR §107.51.',
+  },
+  {
+    q: 'What is included free vs inside the $29 one-time 2026 Full Exam Pass?',
+    a: 'Free access includes the live METAR/TAF decoder, interactive Class A-G airspace cross-section, 24 practice drills (with 3 CT-8080-2H visual figures), a 15-question Free Mini-Mock, and a 1-page Sample Cram PDF. The $29 one-time Pass unlocks all 96 ACS questions, 12 CT-8080-2H visuals, unlimited 60-question timed PSI mocks, and the personalized 4-page Exam-Day Cram PDF.',
+  },
+  {
+    q: 'Do I need ATC authorization inside a faded magenta ring on a sectional chart?',
+    a: 'No. A faded magenta vignette means Class E controlled airspace begins at 700 ft AGL, so 0 to 699 ft AGL is uncontrolled Class G airspace requiring zero LAANC authorization. Only dashed magenta rings (Class E to the surface) require §107.41 ATC authorization.',
+  },
+];
+
+const homeFaqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: homeFaqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const featuredPartners = [
+  {
+    slug: 'pilotinstitute',
+    href: '/api/go?p=pilotinstitute&pos=home_courses',
+    badge: 'Full Video Course',
+    name: 'Pilot Institute Part 107',
+    price: '$159-$249 one-time',
+    pitch: '15+ hours of structured HD instructor video lessons plus a $175 PSI retake reimbursement guarantee for first-time aviation students.',
+    cta: 'Check Pilot Institute',
+  },
+  {
+    slug: 'dronepilotgs',
+    href: '/api/go?p=dronepilotgs&pos=home_courses',
+    badge: 'Guided Academy',
+    name: 'Drone Pilot Ground School',
+    price: '$299 lifetime access',
+    pitch: '70+ step-by-step video modules, live email instructor coaching, and exam-fee reimbursement if your employer covers training.',
+    cta: 'Explore Ground School',
+  },
+  {
+    slug: 'skywatch',
+    href: '/api/go?p=skywatch&pos=home_insurance',
+    badge: 'Commercial COI',
+    name: 'SkyWatch.AI Drone Insurance',
+    price: 'From $10/hr or $59/mo',
+    pitch: 'Instant $1M-$5M aviation liability Certificate of Insurance (COI) required by commercial real estate and construction clients after passing.',
+    cta: 'Get Instant COI Quote',
+  },
+];
+---
+
+<BaseLayout
+  title="Chart107: 2026 FAA Part 107 Exam & METAR Lab"
+  description="Pass 2026 FAA Part 107 with 96 ACS questions, 12 CT-8080-2H visuals, 60-Q timed PSI mocks, 4-page Cram PDF, and live METAR + TAF multi-period decoding."
+  jsonLd={[homeJsonLd, homeFaqLd]}
+  hideNextSteps={true}
+>
+  <!-- Compact Spatial Glass Hero Strip (keeps Flight Deck + Dock above fold on 390px and 1440px) -->
+  <section class="embed-hide mx-auto max-w-6xl px-3 sm:px-5 pt-2 pb-1.5" data-track-sec="hero_header">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5">
+      <div>
+        <h1 class="font-display text-xl sm:text-3xl font-semibold tracking-tight leading-tight" style="color: var(--ink-primary);">
+          2026 FAA Part 107 Exam, METAR &amp; Airspace Lab
+        </h1>
+        <p class="text-xs sm:text-sm mt-0.5" style="color: var(--ink-secondary);">
+          Drill 96 14 CFR Part 107 questions, decode live METAR &amp; TAF weather, and inspect Class B-G sectional charts privately in your browser.
+        </p>
+      </div>
+      <div class="hidden md:flex items-center gap-2 text-[11px] font-mono shrink-0" style="color: var(--ink-muted);">
+        <span>FAA-S-ACS-10B</span>
+        <span>|</span>
+        <span>60 Qs · 70% Pass</span>
+        <span>|</span>
+        <span>Zero Login</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Primary Interactive Spatial Glass Flight Deck (Above the Fold) -->
+  <Part107SpatialLab initialMode="drill" />
+
+  <!-- Below-Fold Editorial & Programmatic Hubs (hidden in ?embed=1) -->
+  <div class="embed-hide mx-auto max-w-6xl px-3 sm:px-5 space-y-10 pt-8 pb-6">
+    <!-- 3-Line Front-Loaded FAA ACS 2026 Methodology Proof -->
+    <section
+      data-track-sec="methodology_proof"
+      class="glass-island rounded-3xl p-5 sm:p-6"
+      aria-label="FAA ACS 2026 Methodology"
+    >
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm leading-relaxed">
+        <div>
+          <div class="font-mono text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--accent);">
+            01. Exact 14 CFR Citations
+          </div>
+          <p style="color: var(--ink-secondary);">
+            Every drill item cites the exact 2026 section of 14 CFR Part 107, Part 89 Remote ID, or the FAA Aeronautical Information Manual (AIM) behind the right answer.
+          </p>
+        </div>
+        <div>
+          <div class="font-mono text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--accent);">
+            02. Aligned to FAA-S-ACS-10B
+          </div>
+          <p style="color: var(--ink-secondary);">
+            Practice blocks map directly to the official Unmanned Aircraft General (UAG) Airman Certification Standards and Testing Supplement CT-8080-2H chart legends.
+          </p>
+        </div>
+        <div>
+          <div class="font-mono text-[11px] font-bold uppercase tracking-wider mb-1" style="color: var(--accent);">
+            03. Live Parsers, Zero Accounts
+          </div>
+          <p style="color: var(--ink-secondary);">
+            Decode raw METARs and TAFs for 3 SM visibility and 500 ft cloud clearance math, inspect Class A-G floors, and export local PNG/PDF study sheets with zero signup wall.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compact 14 CFR Part 107 Rapid Threshold Reference Table -->
+    <section data-track-sec="rapid_threshold_table" class="space-y-3">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-semibold tracking-tight" style="color: var(--ink-primary);">
+            14 CFR Part 107 Rapid Threshold Table (2026)
+          </h2>
+          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--ink-secondary);">
+            The 7 numeric groups behind more than half of all scored FAA UAG questions.
+          </p>
+        </div>
+        <a href="/pricing/" class="text-xs font-bold hover:underline underline-offset-4" style="color: var(--accent);">
+          Download Printable Cram PDF →
+        </a>
+      </div>
+      <div class="glass-island-strong overflow-x-auto rounded-2xl">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b" style="border-color: var(--divider); color: var(--ink-primary);">
+              <th class="px-4 py-2.5 font-bold">Requirement</th>
+              <th class="px-4 py-2.5 font-bold">2026 Legal Limit</th>
+              <th class="px-4 py-2.5 font-bold whitespace-nowrap">Citation</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color: var(--divider); color: var(--ink-secondary);">
+            {rapidThresholds.map((row) => (
+              <tr>
+                <td class="px-4 py-2.5 font-bold whitespace-nowrap" style="color: var(--ink-primary);">{row.rule}</td>
+                <td class="px-4 py-2.5 font-medium" style="color: var(--ink-primary);">{row.limit}</td>
+                <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap" style="color: var(--accent);">{row.cite}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6 ACS Topic Cards -->
+    <section data-track-sec="acs_topics" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-semibold tracking-tight" style="color: var(--ink-primary);">
+            6 Official FAA Part 107 ACS Exam Domains
+          </h2>
+          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-secondary);">
+            Open any domain guide for exact numeric thresholds, worked examples, and targeted drill filters.
+          </p>
+        </div>
+        <a href="/topics/" class="text-xs font-bold hover:underline underline-offset-4" style="color: var(--accent);">
+          View all 6 topics
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {TOPICS.map((t) => (
+          <a
+            href={`/topics/${t.slug}/`}
+            class="glass-island spring-press rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 group"
+          >
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span
+                  class="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold"
+                  style="background: var(--accent-soft); color: var(--accent);"
+                >
+                  {t.examWeight}
+                </span>
+                <span class="font-mono text-[11px]" style="color: var(--ink-muted);">
+                  {t.keyRules.length} core rules
+                </span>
+              </div>
+              <h3 class="font-display text-base font-semibold leading-snug group-hover:underline underline-offset-4" style="color: var(--ink-primary);">
+                {t.name}
+              </h3>
+              <p class="text-xs leading-relaxed line-clamp-3" style="color: var(--ink-secondary);">
+                {t.uniqueIntro}
+              </p>
+            </div>
+            <div class="text-xs font-bold" style="color: var(--accent);">
+              Study {t.shortName}
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 5 Airspace Class Cards -->
+    <section data-track-sec="airspace_hub" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-semibold tracking-tight" style="color: var(--ink-primary);">
+            Class B, C, D, E &amp; G Sectional Chart Breakdowns
+          </h2>
+          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-secondary);">
+            Stop mixing up dashed magenta surface areas and faded magenta 700 ft AGL transition rings.
+          </p>
+        </div>
+        <a href="/airspace/" class="text-xs font-bold hover:underline underline-offset-4" style="color: var(--accent);">
+          Open Airspace Hub
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {AIRSPACE_CLASSES.map((a) => (
+          <a
+            href={`/airspace/${a.slug}/`}
+            class="glass-island spring-press rounded-2xl p-4 flex flex-col justify-between gap-3 group"
+          >
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-xl font-display text-sm font-bold text-white"
+                  style={`background: ${a.chartColor};`}
+                >
+                  {a.code}
+                </span>
+                <span
+                  class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  style={
+                    a.laancRequired
+                      ? 'background: var(--warn-bg); color: var(--warn-ink);'
+                      : 'background: var(--ok-bg); color: var(--ok-ink);'
+                  }
+                >
+                  {a.laancRequired ? 'LAANC' : 'No Auth'}
+                </span>
+              </div>
+              <h3 class="font-display text-sm font-semibold leading-snug group-hover:underline underline-offset-4" style="color: var(--ink-primary);">
+                Class {a.code}
+              </h3>
+              <p class="text-[11px] font-mono leading-snug" style="color: var(--ink-muted);">
+                {a.chartLineStyle}
+              </p>
+              <p class="text-xs leading-snug" style="color: var(--ink-secondary);">
+                Floor: {a.typicalFloor}
+              </p>
+            </div>
+            <div class="text-[11px] font-bold" style="color: var(--accent);">
+              Inspect Class {a.code}
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Honest Boundary Card: Who Should Skip Chart107 -->
+    <section
+      data-track-sec="who_should_skip"
+      class="glass-island-strong rounded-3xl p-5 sm:p-6 space-y-3"
+      style="border-color: var(--warn-border);"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span
+          class="rounded-full px-3 py-0.5 font-mono text-[11px] font-bold uppercase"
+          style="background: var(--warn-bg); color: var(--warn-ink);"
+        >
+          When to Walk Away
+        </span>
+        <span class="text-xs font-mono" style="color: var(--ink-muted);">Save your $29 and $175 PSI fee</span>
+      </div>
+      <h2 class="font-display text-lg sm:text-xl font-semibold" style="color: var(--ink-primary);">
+        Who Should Skip Chart107 (and What to Do Instead)
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+        <div class="rounded-2xl p-3.5" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <strong class="block mb-1" style="color: var(--ink-primary);">Current Part 61 Manned Pilots</strong>
+          If you already hold a Part 61 pilot certificate (PPL or higher) with a current 14 CFR 61.56 flight review, do NOT take the $175 PSI UAG test. Complete the free FAA ALC-451 online course on FAASafety.gov and apply via IACRA.
+        </div>
+        <div class="rounded-2xl p-3.5" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <strong class="block mb-1" style="color: var(--ink-primary);">Strictly Recreational Flyers</strong>
+          If you never fly for a business, client, employer, or monetized channel, you only need the free online FAA TRUST certificate. Commercial Part 107 certification is unnecessary for pure hobby flights.
+        </div>
+        <div class="rounded-2xl p-3.5" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <strong class="block mb-1" style="color: var(--ink-primary);">Full Video-Lecture Learners</strong>
+          Chart107 is built for active drills, live METAR parsing, and concise cram sheets. If you prefer 15+ hours of paced classroom video lectures from scratch, pick a video academy like Pilot Institute below.
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 Comparison Cards -->
+    <section data-track-sec="compare_hub" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-semibold tracking-tight" style="color: var(--ink-primary);">
+            Honest Part 107 Prep &amp; Compliance Comparisons
+          </h2>
+          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-secondary);">
+            Side-by-side ROI, test rules, and airspace traps without marketing fluff.
+          </p>
+        </div>
+        <a href="/compare/" class="text-xs font-bold hover:underline underline-offset-4" style="color: var(--accent);">
+          All 5 comparisons
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {COMPARISONS.map((c) => (
+          <a
+            href={`/compare/${c.slug}/`}
+            class="glass-island spring-press rounded-2xl p-4 flex flex-col justify-between gap-3 group"
+          >
+            <div class="space-y-2">
+              <span
+                class="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                style="background: var(--accent-soft); color: var(--accent);"
+              >
+                {c.verdictBadge}
+              </span>
+              <h3 class="font-display text-sm sm:text-base font-semibold leading-snug group-hover:underline underline-offset-4" style="color: var(--ink-primary);">
+                {c.title}
+              </h3>
+              <p class="text-xs leading-relaxed line-clamp-2" style="color: var(--ink-secondary);">
+                {c.winnerSummary}
+              </p>
+            </div>
+            <div class="text-xs font-bold" style="color: var(--accent);">
+              Read full breakdown
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- 6 Briefings Cards -->
+    <section data-track-sec="briefings_hub" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-semibold tracking-tight" style="color: var(--ink-primary);">
+            2026 Pilot Briefings &amp; Exam-Day Checklists
+          </h2>
+          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-secondary);">
+            Concise field manuals covering METAR decoding, CT-8080-2H symbols, PSI testing logistics, and commercial COI setup.
+          </p>
+        </div>
+        <a href="/briefings/" class="text-xs font-bold hover:underline underline-offset-4" style="color: var(--accent);">
+          Browse all briefings
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {BRIEFINGS.map((b) => (
+          <a
+            href={`/briefings/${b.slug}/`}
+            class="glass-island spring-press rounded-2xl p-4 flex flex-col justify-between gap-3 group"
+          >
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-[11px] font-mono" style="color: var(--ink-muted);">
+                <span>{b.category}</span>
+                <span>{b.readMin} min read</span>
+              </div>
+              <h3 class="font-display text-sm sm:text-base font-semibold leading-snug group-hover:underline underline-offset-4" style="color: var(--ink-primary);">
+                {b.title}
+              </h3>
+              <p class="text-xs leading-relaxed line-clamp-2" style="color: var(--ink-secondary);">
+                {b.tldr}
+              </p>
+            </div>
+            <div class="text-xs font-bold" style="color: var(--accent);">
+              Read briefing
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- FTC-Disclosed Contextual Partner Recommendations -->
+    <section data-track-sec="partner_recommendations" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-semibold tracking-tight" style="color: var(--ink-primary);">
+            Recommended Video Courses &amp; Commercial Drone Insurance
+          </h2>
+          <p class="text-[11px] mt-1" style="color: var(--ink-muted);">
+            Disclosure: Links below are partner affiliate links. Chart107 may earn a referral commission at zero extra cost to you if you enroll or bind a policy.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        {featuredPartners.map((p) => (
+          <div class="glass-island rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span
+                  class="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                  style="background: var(--accent-soft); color: var(--accent);"
+                >
+                  {p.badge}
+                </span>
+                <span class="font-mono text-[11px]" style="color: var(--ink-muted);">{p.price}</span>
+              </div>
+              <h3 class="font-display text-base font-semibold" style="color: var(--ink-primary);">
+                {p.name}
+              </h3>
+              <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+                {p.pitch}
+              </p>
+            </div>
+            <a
+              href={p.href}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="glass-pill-btn spring-press rounded-full px-4 py-2 text-center text-xs font-bold block"
+            >
+              {p.cta}
+            </a>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Home FAA Part 107 FAQ (paired with FAQPage JSON-LD) -->
+    <section data-track-sec="home_faq" class="space-y-3">
+      <h2 class="font-display text-xl sm:text-2xl font-semibold tracking-tight" style="color: var(--ink-primary);">
+        2026 FAA Part 107 Exam &amp; Simulator FAQ
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {homeFaqs.map((faq) => (
+          <details class="glass-island rounded-2xl p-4 sm:p-5" open>
+            <summary class="cursor-pointer font-bold text-sm list-none flex items-center justify-between gap-2" style="color: var(--ink-primary);">
+              <span>{faq.q}</span>
+              <span class="font-mono text-xs" style="color: var(--accent);">+</span>
+            </summary>
+            <p class="mt-2 text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,544 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+const pageTitle = 'Chart107 Exam Pass Pricing ($29 One-Time) | Chart107';
+const pageDesc =
+  'Start free with live METAR/TAF decoding, Class B-G airspace charts, and 24 drills, or unlock the $29 one-time 2026 Full Exam Pass (96 Qs, 60-Q PSI mocks, 4-page PDF).';
+
+const checkoutFallbackHref = ((SITE as any).payment?.checkoutUrl as string | undefined) || '#unlock-box';
+
+const productLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: SITE.productName,
+  description: pageDesc,
+  image: `${SITE.url}/og-cover.png`,
+  sku: 'CHART107-2026-EXAM-PASS',
+  brand: {
+    '@type': 'Brand',
+    name: SITE.name,
+  },
+  offers: {
+    '@type': 'Offer',
+    url: `${SITE.url}/pricing/`,
+    priceCurrency: 'USD',
+    price: SITE.priceUsd.toFixed(2),
+    availability: 'https://schema.org/InStock',
+    hasMerchantReturnPolicy: {
+      '@type': 'MerchantReturnPolicy',
+      applicableCountry: 'US',
+      returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+      merchantReturnDays: 14,
+      returnMethod: 'https://schema.org/ReturnByMail',
+      returnFees: 'https://schema.org/FreeReturn',
+    },
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Pricing', item: `${SITE.url}/pricing/` },
+  ],
+};
+
+const faqs = [
+  {
+    q: 'Is the $29 2026 Full Exam Pass a one-time payment with no recurring billing?',
+    a: 'Yes. You pay $29 USD once (plus any applicable local tax calculated at Payhip checkout) with zero subscriptions, zero renewal charges, and instant browser unlock code delivery to your email.',
+  },
+  {
+    q: 'What does the $29 Exam Pass unlock compared to the free Flight Deck?',
+    a: 'The free Flight Deck includes the live METAR & TAF decoder, Class B-G interactive airspace profiles, 24 practice drills (with 3 CT-8080-2H visual figures), and a 15-question Free Mini-Mock. The $29 Pass unlocks all 96 ACS questions (72 Pro + 9 more CT-8080-2H visuals), unlimited 60-question 2-hour timed PSI mock exams, and the personalized 4-page Exam-Day Cram Sheet PDF.',
+  },
+  {
+    q: 'Can I inspect the PDF quality before buying?',
+    a: 'Yes. Download the real 1-page Sample Cram Sheet PDF (10.7 KB) directly on this page with zero signup to inspect the typography, 14 CFR Part 107 threshold table, and overview of Pages 2 to 4 included in the Full Pass.',
+  },
+  {
+    q: 'Does Chart107 include the $175 FAA PSI testing center fee?',
+    a: 'No. Every commercial drone candidate pays the $175 FAA UAG exam registration fee directly to PSI regardless of whether they use a $29 browser lab or a $299 video academy.',
+  },
+  {
+    q: 'How does the 14-day refund guarantee work?',
+    a: `Email ${SITE.email} within 14 calendar days of purchase with your Payhip order email or receipt ID. Approved refunds return to your original payment method within 3 to 5 business days.`,
+  },
+];
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  pageType="pricing"
+  jsonLd={[productLd, breadcrumbLd, faqLd]}
+>
+  <section class="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-10 space-y-6 sm:space-y-10" data-track-sec="pricing_hero">
+    <!-- Compact Hero (keeps #pricing-checkout-btn cleanly above 840px fold on 390x844 mobile) -->
+    <header class="text-center max-w-3xl mx-auto space-y-2 sm:space-y-3.5">
+      <nav aria-label="Breadcrumb" class="hidden sm:flex items-center justify-center gap-2 font-mono text-xs" style="color: var(--ink-secondary);">
+        <a href="/" class="hover:underline" style="color: var(--accent);">Home</a>
+        <span>/</span>
+        <span style="color: var(--ink-primary); font-weight: 600;">Pricing</span>
+      </nav>
+
+      <div
+        class="inline-flex items-center gap-2 rounded-full px-3 py-0.5 sm:px-3.5 sm:py-1 font-mono text-[10px] sm:text-[11px] font-bold uppercase border"
+        style="background: var(--surface-glass); border-color: var(--border-glass); color: var(--accent);"
+      >
+        ONE-TIME PASS · SAVE $170-$270 VS VIDEO ACADEMIES
+      </div>
+
+      <h1 class="text-2xl sm:text-5xl font-extrabold tracking-tight leading-[1.1]" style="color: var(--ink-primary);">
+        Free Flight Deck Tools.
+        <span class="block sm:inline" style="color: var(--accent);">{SITE.priceDisplay} Once</span> for 2026 Full Pass.
+      </h1>
+
+      <p class="text-xs sm:text-base leading-relaxed" style="color: var(--ink-secondary);">
+        Unlock 96 FAA ACS questions, 12 CT-8080-2H visuals, unlimited 60-Q timed PSI mocks, and your personalized 4-page Cram PDF.
+      </p>
+    </header>
+
+    <!-- Two-Column Pricing Grid (Mobile Paid-Card First via order-first md:order-none) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch" data-track-sec="pricing_tiers">
+      <!-- Free $0 Flight Deck Card -->
+      <div
+        class="glass-island-strong rounded-2xl p-5 sm:p-8 flex flex-col justify-between gap-5"
+        style="background: var(--surface-glass); border-color: var(--border-glass);"
+      >
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <span
+              class="font-mono text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md border"
+              style="border-color: var(--divider); color: var(--ink-secondary);"
+            >
+              Free Flight Deck
+            </span>
+            <span class="font-mono text-xs font-bold" style="color: var(--ok-ink);">
+              Zero Signup
+            </span>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-baseline gap-2">
+              <span class="text-3xl sm:text-4xl font-extrabold tracking-tight font-mono" style="color: var(--ink-primary);">$0</span>
+              <span class="text-xs sm:text-sm font-medium" style="color: var(--ink-secondary);">forever · browser-local</span>
+            </div>
+            <p class="text-xs sm:text-sm" style="color: var(--ink-secondary);">
+              Test METAR/TAF decoding, airspace layers, and 24 core Part 107 drills right now.
+            </p>
+          </div>
+
+          <ul class="space-y-2.5 text-xs sm:text-sm pt-3 border-t" style="border-color: var(--divider); color: var(--ink-primary);">
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--ok-ink);">✓</span>
+              <span><strong>Live METAR &amp; TAF Decoder</strong> with M1/4SM, FM/TEMPO &amp; ceiling checks</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--ok-ink);">✓</span>
+              <span><strong>Interactive Class A-G Airspace Chart</strong> including Class E Surface</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--ok-ink);">✓</span>
+              <span><strong>24 Free Practice Drills</strong> + 3 CT-8080-2H visuals + 15-Q Mini-Mock</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--ok-ink);">✓</span>
+              <span><strong>1-Page Sample Cram PDF</strong> free direct download below</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--ok-ink);">✓</span>
+              <span>Zero account wall, zero credit card, runs locally in your browser</span>
+            </li>
+          </ul>
+        </div>
+
+        <a
+          href="/#exam-lab"
+          class="glass-pill-btn w-full text-center rounded-xl px-5 py-3 text-xs sm:text-sm font-bold"
+          style="color: var(--ink-primary);"
+        >
+          Start Free Flight Deck Drills →
+        </a>
+      </div>
+
+      <!-- Paid $29 2026 Full Exam Pass Card (order-first on 390px mobile!) -->
+      <div
+        class="order-first md:order-none glass-island-strong rounded-2xl p-4 sm:p-8 flex flex-col justify-between gap-4 sm:gap-6 relative"
+        style="background: var(--surface-glass); border: 2px solid var(--accent); box-shadow: 0 14px 36px -12px var(--accent-glow);"
+      >
+        <div class="space-y-3 sm:space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <span
+              class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 sm:py-1 rounded-md"
+              style="background: var(--accent); color: var(--accent-ink);"
+            >
+              2026 Full Exam Pass
+            </span>
+            <span class="font-mono text-[11px] sm:text-xs font-bold" style="color: var(--accent);">
+              One-Time Payment
+            </span>
+          </div>
+
+          <div class="space-y-0.5 sm:space-y-1">
+            <div class="flex items-baseline gap-2.5">
+              <span class="text-3xl sm:text-4xl font-extrabold tracking-tight font-mono" style="color: var(--ink-primary);">{SITE.priceDisplay}</span>
+              <span class="text-xs sm:text-sm font-medium" style="color: var(--ink-secondary);">USD once · zero subscription</span>
+            </div>
+            <p class="text-xs sm:text-sm" style="color: var(--ink-secondary);">
+              Reach 85%+ readiness in one focused weekend and avoid the $175 PSI retake fee.
+            </p>
+          </div>
+
+          <ul class="space-y-2 sm:space-y-2.5 text-xs sm:text-sm pt-2.5 sm:pt-3 border-t" style="border-color: var(--divider); color: var(--ink-primary);">
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--accent);">✓</span>
+              <span><strong>All 96 Authentic ACS Questions</strong> + 12 CT-8080-2H chart &amp; physics visuals</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--accent);">✓</span>
+              <span><strong>Unlimited 60-Q Timed PSI Mocks</strong> (2-hr timer, Flag-for-Review &amp; 6-domain report)</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--accent);">✓</span>
+              <span><strong>4-Page Personalized Cram PDF</strong> (rules, B-G/SUA, METAR/TAF + your missed Qs)</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--accent);">✓</span>
+              <span><strong>Instant Unlock Code</strong> via Payhip email + 14-day full refund guarantee</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="space-y-2">
+          <a
+            id="pricing-checkout-btn"
+            data-checkout-link
+            data-fallback-checkout={`${SITE.url}/pricing/#unlock-box`}
+            href={checkoutFallbackHref}
+            class="ui-btn-primary block w-full text-center rounded-xl px-5 py-3 text-sm font-extrabold"
+          >
+            Unlock 2026 Full Exam Pass ({SITE.priceDisplay} Once) →
+          </a>
+
+          <p
+            id="pricing-checkout-unconfigured"
+            class="hidden rounded-xl px-3.5 py-2.5 text-xs leading-relaxed border"
+            style="background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-border);"
+          >
+            Live Payhip checkout is syncing right now. Practice free in the <a href="/#exam-lab" class="font-bold underline">Exam Lab</a> or email <a href={`mailto:${SITE.email}`} class="font-bold underline">{SITE.email}</a> for immediate Exam Pass activation.
+          </p>
+
+          <p class="text-center font-mono text-[11px]" style="color: var(--ink-secondary);">
+            Instant Payhip unlock code · 14-day refund policy
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Verify Before You Buy: Real 1-Page Sample PDF Proof Box -->
+    <section
+      class="glass-island-strong rounded-2xl p-5 sm:p-8 space-y-5"
+      style="background: var(--surface-glass); border-color: var(--border-glass);"
+      data-track-sec="pricing_sample_pdf_proof"
+    >
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            VERIFY BEFORE YOU BUY · REAL 1-PAGE SAMPLE PREVIEW
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+            Download 1-Page Sample Cram Sheet PDF (10.7 KB)
+          </h2>
+          <p class="text-xs sm:text-sm max-w-2xl leading-relaxed" style="color: var(--ink-secondary);">
+            Inspect our vector typography and Page 1 14 CFR Part 107 threshold table before spending a dime. No email capture: open the real PDF-1.4 sample directly, then unlock Pages 2 to 4 (Airspace Matrix, METAR/TAF &amp; Personalized Missed-Questions Sheet) with the Full Pass.
+          </p>
+        </div>
+        <a
+          id="pricing-sample-pdf-link"
+          href="/samples/chart107-sample-cram-sheet.pdf"
+          download="chart107-sample-cram-sheet.pdf"
+          class="ui-btn-primary shrink-0 inline-flex items-center justify-center rounded-xl px-5 py-3 font-mono text-xs sm:text-sm font-extrabold"
+        >
+          ↓ Download 1-Page Sample (10.7 KB)
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="rounded-xl p-3.5 border space-y-1" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[11px] font-bold" style="color: var(--ok-ink);">PAGE 1 · FREE SAMPLE</div>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            16 core 14 CFR Part 107 &amp; Part 89 limits, waivers (§107.205), RPIC rules &amp; PSI checklist.
+          </p>
+        </div>
+        <div class="rounded-xl p-3.5 border space-y-1" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[11px] font-bold" style="color: var(--accent);">PAGE 2 · FULL PASS</div>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            Class A-G sectional matrix, Special Use Airspace (MOA, R/P/W), 4-digit MTRs &amp; tower MSL/AGL.
+          </p>
+        </div>
+        <div class="rounded-xl p-3.5 border space-y-1" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[11px] font-bold" style="color: var(--accent);">PAGE 3 · FULL PASS</div>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            4-step METAR/TAF scan, FM/TEMPO/WS codes, density altitude, 30-75° load factors &amp; IMSAFE.
+          </p>
+        </div>
+        <div class="rounded-xl p-3.5 border space-y-1" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[11px] font-bold" style="color: var(--accent);">PAGE 4 · FULL PASS</div>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            Personalized score snapshot &amp; missed-questions remediation sheet generated from your runs.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Already Purchased: Unlock Code Activation Box -->
+    <section
+      id="unlock-box"
+      class="glass-island-strong rounded-2xl p-5 sm:p-7 space-y-4"
+      style="background: var(--surface-glass); border-color: var(--border-glass);"
+      data-track-sec="pricing_unlock_box"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold" style="color: var(--ink-primary);">
+            Already Purchased? Enter Your Unlock Code
+          </h2>
+          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--ink-secondary);">
+            Paste the unlock code or purchase email from your Payhip receipt to activate the full 2026 Exam Pass in this browser immediately.
+          </p>
+        </div>
+        <span
+          id="pricing-unlock-badge"
+          class="hidden rounded-full px-3 py-1 font-mono text-xs font-bold"
+          style="background: var(--ok-bg); color: var(--ok-ink);"
+        >
+          ✓ 2026 Full Exam Pass Active
+        </span>
+      </div>
+
+      <form id="pricing-unlock-form" class="flex flex-col sm:flex-row gap-3">
+        <input
+          id="pricing-unlock-input"
+          name="unlock_code"
+          type="text"
+          autocomplete="off"
+          placeholder="Enter unlock code or checkout email (e.g. C7-XXXX or pilot@example.com)"
+          class="flex-1 rounded-xl px-4 py-3 text-sm font-mono border focus:outline-none"
+          style="background: var(--input-bg); border-color: var(--divider); color: var(--ink-primary);"
+        />
+        <button
+          id="pricing-unlock-submit"
+          type="submit"
+          class="ui-btn-primary rounded-xl px-5 py-3 text-sm font-bold cursor-pointer shrink-0"
+        >
+          Activate Exam Pass
+        </button>
+      </form>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p id="pricing-unlock-msg" class="text-xs font-medium min-h-[1.25rem]" style="color: var(--ink-secondary);"></p>
+        <a
+          id="pricing-unlocked-jump"
+          href="/?unlocked=1"
+          class="hidden rounded-xl px-4 py-2 font-mono text-xs font-bold"
+          style="background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-border);"
+        >
+          Open Unlocked Flight Deck →
+        </a>
+      </div>
+    </section>
+
+    <!-- Transparent Comparison vs $159-$299 Video Courses -->
+    <section class="space-y-4" data-track-sec="pricing_comparison">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+          Chart107 ($29) vs $159-$299 Part 107 Video Courses
+        </h2>
+        <a href="/compare/chart107-vs-pilot-institute/" class="font-mono text-xs font-bold hover:underline" style="color: var(--accent);">
+          Read Full Pilot Institute Comparison →
+        </a>
+      </div>
+
+      <div class="glass-island-strong overflow-x-auto rounded-2xl" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b" style="border-color: var(--divider); color: var(--ink-primary);">
+              <th class="px-4 py-3 font-bold">Factor</th>
+              <th class="px-4 py-3 font-bold" style="color: var(--accent);">Chart107 ({SITE.priceDisplay} Once)</th>
+              <th class="px-4 py-3 font-bold">Video Courses ($159-$299)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color: var(--divider); color: var(--ink-secondary);">
+            <tr>
+              <td class="px-4 py-3 font-semibold" style="color: var(--ink-primary);">Upfront Prep Cost</td>
+              <td class="px-4 py-3 font-mono font-bold" style="color: var(--ok-ink);">$29 one-time (free core tools)</td>
+              <td class="px-4 py-3 font-mono">$159 to $299 upfront</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-semibold" style="color: var(--ink-primary);">Interactive METAR/TAF &amp; Visual Lab</td>
+              <td class="px-4 py-3 font-mono font-bold" style="color: var(--ok-ink);">Live parser + 12 CT-8080-2H SVGs</td>
+              <td class="px-4 py-3">Recorded slides &amp; static quizzes</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-semibold" style="color: var(--ink-primary);">15+ Hours of Video Lectures</td>
+              <td class="px-4 py-3">Not included (built for fast self-study)</td>
+              <td class="px-4 py-3 font-semibold" style="color: var(--ink-primary);">Included (best for zero-aviation video learners)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-semibold" style="color: var(--ink-primary);">Printable 4-Page Exam-Day Cram PDF</td>
+              <td class="px-4 py-3 font-mono font-bold" style="color: var(--accent);">Included w/ personalized missed Qs</td>
+              <td class="px-4 py-3">Varies by course bundle</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-semibold" style="color: var(--ink-primary);">Total Launch Cost w/ $175 PSI Fee</td>
+              <td class="px-4 py-3 font-mono font-bold" style="color: var(--ok-ink);">~$204 total</td>
+              <td class="px-4 py-3 font-mono">$334 to $474 total</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 14-Day Refund Guarantee Summary -->
+    <div
+      class="glass-island-strong rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+      style="background: var(--ok-bg); border: 1px solid var(--ok-border);"
+      data-track-sec="pricing_refund_summary"
+    >
+      <div class="space-y-1.5">
+        <div class="font-mono text-xs font-bold uppercase tracking-wider" style="color: var(--ok-ink);">
+          14-Day Transparent Refund Guarantee
+        </div>
+        <p class="text-sm leading-relaxed" style="color: var(--ink-primary);">
+          If the 2026 Full Exam Pass or 4-page Cram Sheet PDF does not match your Part 107 study workflow, email <a href={`mailto:${SITE.email}`} class="font-bold underline">{SITE.email}</a> within 14 calendar days for a full refund.
+        </p>
+      </div>
+      <div class="flex gap-4 text-xs font-bold shrink-0">
+        <a href="/refund/" class="underline" style="color: var(--ok-ink);">Full Refund Policy</a>
+        <a href="/terms/" class="underline" style="color: var(--ok-ink);">Terms</a>
+      </div>
+    </div>
+
+    <!-- Pricing FAQ -->
+    <section class="space-y-3" data-track-sec="pricing_faq">
+      <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+        Exam Pass &amp; Unlock FAQ
+      </h2>
+      <div class="space-y-2.5">
+        {faqs.map((faq) => (
+          <details class="glass-island rounded-xl p-5" open>
+            <summary class="cursor-pointer font-bold text-sm sm:text-base list-none flex items-center justify-between gap-2" style="color: var(--ink-primary);">
+              <span>{faq.q}</span>
+              <span class="font-mono text-xs" style="color: var(--accent);">+</span>
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </section>
+
+  <script>
+    import {
+      wireCheckoutLink,
+      verifyUnlockCode,
+      consumeHashUnlockCode,
+      safeStorageGet,
+      trackEvent,
+    } from '@mf/core/client/checkout';
+
+    const checkoutBtn = document.getElementById('pricing-checkout-btn') as HTMLAnchorElement | null;
+    const unconfiguredEl = document.getElementById('pricing-checkout-unconfigured');
+    const sampleLink = document.getElementById('pricing-sample-pdf-link');
+    const unlockBadge = document.getElementById('pricing-unlock-badge');
+    const unlockJump = document.getElementById('pricing-unlocked-jump');
+    const unlockForm = document.getElementById('pricing-unlock-form') as HTMLFormElement | null;
+    const unlockInput = document.getElementById('pricing-unlock-input') as HTMLInputElement | null;
+    const unlockMsg = document.getElementById('pricing-unlock-msg');
+
+    sampleLink?.addEventListener('click', () => {
+      trackEvent('preview_download', 'sample_cram_pdf');
+    });
+
+    let activeCheckoutBtn = checkoutBtn;
+
+    function setUnlockedUi() {
+      if (unlockBadge) unlockBadge.classList.remove('hidden');
+      if (unlockJump) unlockJump.classList.remove('hidden');
+      if (unconfiguredEl) unconfiguredEl.classList.add('hidden');
+      if (activeCheckoutBtn) {
+        const replacement = activeCheckoutBtn.cloneNode(true) as HTMLAnchorElement;
+        replacement.href = '/?unlocked=1';
+        replacement.removeAttribute('target');
+        replacement.removeAttribute('rel');
+        replacement.removeAttribute('data-checkout-link');
+        replacement.textContent = 'Open Unlocked Flight Deck ->';
+        activeCheckoutBtn.replaceWith(replacement);
+        activeCheckoutBtn = replacement;
+      }
+      if (unlockMsg) {
+        unlockMsg.textContent =
+          '2026 Full Exam Pass unlocked in this browser. Jump back to the Flight Deck for all 96 Qs, 60-Q timed mocks, and the 4-page Cram PDF.';
+        unlockMsg.style.color = 'var(--ok-ink)';
+      }
+    }
+
+    if (safeStorageGet('local', '_unlocked') === '1') {
+      setUnlockedUi();
+    } else {
+      wireCheckoutLink(activeCheckoutBtn, {
+        unconfiguredEl,
+        getMeta: () => 'chart107_pass:pricing_card',
+      });
+    }
+
+    const hashCode = consumeHashUnlockCode();
+    if (hashCode) {
+      if (unlockInput) unlockInput.value = hashCode;
+      verifyUnlockCode(hashCode).then((res) => {
+        if (res.ok && res.unlocked) {
+          setUnlockedUi();
+        } else if (unlockMsg) {
+          unlockMsg.textContent = res.error || 'Could not verify code automatically. Enter your purchase email below.';
+          unlockMsg.style.color = 'var(--err-ink)';
+        }
+      });
+    }
+
+    unlockForm?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const val = unlockInput?.value.trim() || '';
+      if (!val) {
+        if (unlockMsg) {
+          unlockMsg.textContent = 'Enter your unlock code or Payhip purchase email address.';
+          unlockMsg.style.color = 'var(--err-ink)';
+        }
+        return;
+      }
+      if (unlockMsg) {
+        unlockMsg.textContent = 'Verifying unlock code...';
+        unlockMsg.style.color = 'var(--ink-secondary)';
+      }
+      const res = await verifyUnlockCode(val);
+      if (res.ok && res.unlocked) {
+        setUnlockedUi();
+      } else if (unlockMsg) {
+        unlockMsg.textContent = res.error || 'Code or email not found yet. Check your Payhip receipt or email flight@chart107.com.';
+        unlockMsg.style.color = 'var(--err-ink)';
+      }
+    });
+  </script>
+</BaseLayout>

@@ -1,0 +1,529 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { BRIEFINGS, COMPARISONS, type BriefingSpec } from '../../data/part107';
+
+export function getStaticPaths() {
+  return BRIEFINGS.map((note) => ({
+    params: { slug: note.slug },
+    props: { note },
+  }));
+}
+
+interface Props {
+  note: BriefingSpec;
+}
+
+const { note } = Astro.props;
+const canonical = `${SITE.url}/briefings/${note.slug}/`;
+
+// Guarantee HTML <title> is strictly <= 55 chars even with BaseLayout suffix logic
+const TITLE_OVERRIDES: Record<string, string> = {
+  'how-to-read-metar-for-part-107': 'How to Read METAR & TAF for Part 107 Exams (2026)',
+  'part-107-exam-day-checklist-psi': 'FAA Part 107 Exam Day Checklist: FTN & PSI (2026)',
+};
+const safeTitle = TITLE_OVERRIDES[note.slug] || (note.metaTitle.length > 55 ? note.metaTitle.slice(0, 55).trim() : note.metaTitle);
+
+interface WorkedTable {
+  heading: string;
+  subtitle: string;
+  headers: [string, string, string];
+  rows: [string, string, string][];
+  failureModes: string[];
+  deckHref: string;
+  deckLabel: string;
+}
+
+const BRIEFING_EXTRAS: Record<string, WorkedTable> = {
+  'how-to-read-metar-for-part-107': {
+    heading: 'Worked METAR Ceiling & Visibility Decision Table',
+    subtitle: '14 CFR 107.51(c)-(d) numeric evaluation across 5 classic PSI exam strings',
+    headers: ['METAR Token Snippet', 'Decoded Weather Meaning', 'Part 107 Legal Verdict'],
+    rows: [
+      ['10SM SCT006 BKN025', '10 SM vis; SCT006 is NOT a ceiling; ceiling 2,500 ft AGL', 'LEGAL up to 400 ft AGL (2,500 - 500 = 2,000 ft)'],
+      ['5SM -DZ OVC008', '5 SM vis (meets 3 SM min); overcast ceiling 800 ft AGL', 'LEGAL capped at 300 ft AGL (800 - 500 = 300 ft)'],
+      ['2SM BR OVC012', '2 SM visibility in mist; overcast ceiling 1,200 ft AGL', 'ILLEGAL NO-GO (visibility below 3 SM minimum)'],
+      ['6SM BKN005 14/13', '6 SM vis; ceiling 500 ft AGL; 1C fog spread', 'ILLEGAL NO-GO (500 - 500 = 0 ft clearance)'],
+      ['4SM TSRA BKN022CB', '4 SM vis; active thunderstorm + cumulonimbus at 2,200 ft', 'LEGAL on paper, NO-GO for severe shear/microbursts'],
+    ],
+    failureModes: [
+      'Treating FEW or SCT clouds as a ceiling: only BKN, OVC, and VV establish a legal ceiling.',
+      'Forgetting that METAR cloud heights are AGL in hundreds of feet (OVC008 = 800 ft AGL, not 800 ft MSL).',
+      'Mixing up wind direction reference: written METAR/TAF winds use True North; spoken ATIS/AWOS uses Magnetic North.',
+    ],
+    deckHref: '/?mode=metar',
+    deckLabel: 'Open Live METAR Weather Decoder ->',
+  },
+  'part-107-sectional-chart-symbols-cheat-sheet': {
+    heading: 'The 12 Most Tested FAA Sectional Chart Markings',
+    subtitle: 'Quick lookup matching FAA Airman Knowledge Testing Supplement CT-8080-2H',
+    headers: ['Chart Symbol / Label', 'Airspace or Feature Meaning', 'Part 107 Rule / Exam Key'],
+    rows: [
+      ['Solid Blue Ring (100/SFC)', 'Class B major hub controlled airspace', 'LAANC/DroneZone required where SFC touches ground'],
+      ['Solid Magenta Rings (46/SFC)', 'Class C radar hub (5 NM core, 10 NM shelf)', 'Auth required inside 5 NM core; outer shelf starts 1,200 ft AGL'],
+      ['Dashed Blue Ring ([28])', 'Class D control tower airport (2,800 ft MSL cap)', 'Auth required when tower active; [-28] excludes 2,800 ft'],
+      ['Dashed Magenta Circle', 'Class E surface area around non-towered airport', 'ATC authorization REQUIRED under 14 CFR 107.41'],
+      ['Faded Magenta Vignette', 'Class E transition starting at 700 ft AGL', 'NO auth required below 700 ft AGL (uncontrolled Class G)'],
+      ['Tower 1549 (349)', 'Bold top = 1,549 ft MSL; parens = 349 ft AGL', 'Add 400 ft to AGL figure (749 ft AGL) in Class G'],
+      ['VR1667 (4 Digits)', 'Visual Military Training Route (MTR)', '4 digits = ops at or BELOW 1,500 ft AGL (direct UAS conflict)'],
+    ],
+    failureModes: [
+      'Confusing dashed magenta (Class E surface, auth required) with faded magenta (Class E 700 ft AGL, free Class G below).',
+      'Misreading MSL tower elevation as AGL height when solving the 400 ft structure clearance question.',
+      'Assuming a magenta airport symbol has a control tower: magenta airports are non-towered; blue airports have towers.',
+    ],
+    deckHref: '/?mode=airspace',
+    deckLabel: 'Launch Interactive Airspace Diagram ->',
+  },
+  'part-107-exam-day-checklist-psi': {
+    heading: '48-Hour Countdown Checklist: IACRA to Temporary Certificate',
+    subtitle: 'Exact administrative milestones and costs for 2026 FAA UAG candidates',
+    headers: ['Milestone Step', 'Official Portal / Requirement', 'Timing & Cost'],
+    rows: [
+      ['1. Create FAA Tracking Number', 'Register free at iacra.faa.gov (record your FTN)', 'At least 48 hours before PSI booking ($0)'],
+      ['2. Book UAG Knowledge Exam', 'Schedule "Unmanned Aircraft General - Small" at faa.psiexams.com', '$175 per attempt; 2-hour computer exam'],
+      ['3. Pack Compliant Photo ID', 'Unexpired government photo ID with photo, signature, DOB, street address', 'If Passport lacks address, bring utility bill/lease'],
+      ['4. Pass 60-Question Exam', 'Score at least 70% (42 of 60 correct); use provided CT-8080-2H legend', '14-day mandatory wait + $175 fee if failed'],
+      ['5. Submit IACRA Application', 'Link PSI Exam ID in IACRA after 48-hour FAA sync', 'Print temporary certificate after TSA vetting (5-10 days)'],
+    ],
+    failureModes: [
+      'Arriving at PSI without an IACRA FTN or with a passport that lacks proof of current residential street address.',
+      'Rushing through unit traps (87 knots vs 100 mph, MSL vs AGL, 10 calendar days vs 30 calendar days) instead of using the full 120 minutes.',
+      'Forgetting to use the sectional chart legend printed in the opening pages of the CT-8080-2H test booklet.',
+    ],
+    deckHref: '/?mode=mock',
+    deckLabel: 'Take a Timed Part 107 Mock Exam ->',
+  },
+  'part-107-density-altitude-and-load-factor': {
+    heading: 'Worked Load Factor & Stall Speed Reference Table',
+    subtitle: 'Level coordinated turn physics tested on FAA Part 107 performance questions',
+    headers: ['Bank Angle (Level Turn)', 'Load Factor (1 / cos bank)', 'Stall Speed Increase (sqrt G)'],
+    rows: [
+      ['0 degrees (Wings Level)', '1.00 G (1.0x aircraft weight)', '0% baseline stall speed'],
+      ['30 degrees Bank', '1.15 G (15 lb drone = 17.3 lb load)', '+7% higher stall speed'],
+      ['45 degrees Bank', '1.41 G (15 lb drone = 21.2 lb load)', '+19% higher stall speed'],
+      ['60 degrees Bank (Exam Favorite)', '2.00 G (15 lb drone = 30.0 lb load)', '+41% higher stall speed'],
+      ['75 degrees Bank', '3.86 G (15 lb drone = 57.9 lb load)', '+96% higher stall speed'],
+    ],
+    failureModes: [
+      'Assuming a wing stalls only at low airspeed: an airfoil stalls at ANY airspeed whenever its Critical Angle of Attack is exceeded.',
+      'Reversing humidity effect: moist air is LESS dense than dry air, so high humidity INCREASES density altitude and cuts propeller lift.',
+      'Thinking forward CG is more unstable than aft CG: aft CG reduces pitch stability and makes stall recovery dangerous or impossible.',
+    ],
+    deckHref: '/?mode=drill&topic=loading-performance-cg',
+    deckLabel: 'Drill Loading & Performance Questions ->',
+  },
+  'part-107-remote-id-and-night-flight-rules': {
+    heading: '2026 Remote ID & Operations Over People Compliance Matrix',
+    subtitle: '14 CFR Part 89 and 14 CFR Part 107 Subpart D quick verification',
+    headers: ['Compliance Requirement', 'Exact Legal Threshold', 'CFR Authority'],
+    rows: [
+      ['Night Anti-Collision Lighting', 'Strobe visible at least 3 statute miles; flash rate avoids collision', '14 CFR 107.29'],
+      ['Civil Twilight Definition', '30 min before official sunrise and 30 min after official sunset', '14 CFR 107.29'],
+      ['Part 107 Aircraft Registration', 'Every commercial drone registered individually ($5 / 3 years), even 249g', '14 CFR Part 48'],
+      ['Remote ID Broadcast', 'Built-in Standard RID, strap-on Broadcast Module (VLOS only), or FRIA', '14 CFR Part 89'],
+      ['Category 1 Ops Over People', 'Weight 0.55 lbs (250g) or less WITH guards AND no exposed blades', '14 CFR 107.110'],
+      ['Category 2 / 3 Ops Over People', 'FAA-accepted Declaration of Compliance (DOC) + impact energy cap', '14 CFR 107.120 / 125'],
+    ],
+    failureModes: [
+      'Relying on outdated pre-2021 notes claiming you need an FAA waiver for every night flight: trained Part 107 pilots with 3 SM strobes fly without a waiver.',
+      'Assuming a 249g DJI Mini 4 Pro is exempt from Part 107 registration or Remote ID: the 250g exemption applies ONLY to recreational flights.',
+      'Flying a sub-250g drone over people without propeller guards: exposed spinning blades disqualify Category 1 even under 0.55 lbs.',
+    ],
+    deckHref: '/?mode=drill&topic=night-operations-remote-id',
+    deckLabel: 'Practice 2026 Night & Remote ID Drills ->',
+  },
+  'commercial-drone-insurance-and-first-clients': {
+    heading: 'Commercial Drone COI Coverage Benchmarks by Job Type',
+    subtitle: 'Typical vendor liability requirements before flying paid Part 107 missions',
+    headers: ['Commercial Mission Type', 'Typical COI Limit Required', 'Best Policy Structure'],
+    rows: [
+      ['Residential Real Estate Photos', '$1,000,000 Liability COI (Additional Insured)', 'On-demand hourly ($10-$18/hr) if under 5 jobs/mo'],
+      ['Commercial Roof & Solar Inspection', '$1,000,000 to $2,000,000 Liability COI', 'Monthly ($59+/mo) or Annual ($550-$750/yr)'],
+      ['Construction Progress Mapping', '$2,000,000 General + Waiver of Subrogation', 'Annual aviation policy + Hull coverage'],
+      ['Enterprise Thermal / LiDAR Rig', '$2,000,000-$5,000,000 Liability + Payload Hull', 'Annual policy covering $5,000-$25,000 hardware'],
+    ],
+    failureModes: [
+      'Launching a paid real estate shoot under personal homeowners insurance: personal policies exclude aviation and commercial liability.',
+      'Forgetting to name the property owner or general contractor as "Additional Insured" on the PDF Certificate of Insurance.',
+      'Buying an expensive annual hull policy before booking your first 5 paid clients when on-demand hourly coverage keeps fixed overhead at $0.',
+    ],
+    deckHref: '/?mode=drill&topic=regulations-14-cfr-107',
+    deckLabel: 'Drill Commercial Part 107 Regulations ->',
+  },
+};
+
+const extra = BRIEFING_EXTRAS[note.slug] || BRIEFING_EXTRAS['how-to-read-metar-for-part-107'];
+
+const partnerCards = note.recommendedPartners
+  .map((slug) => SITE.defaultAffiliates.find((a) => a.slug === slug))
+  .filter((a): a is (typeof SITE.defaultAffiliates)[number] => Boolean(a));
+
+const relatedNotes = BRIEFINGS.filter((b) => b.slug !== note.slug).slice(0, 3);
+const relatedComparisons = COMPARISONS.slice(0, 2);
+
+const articleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: note.title,
+  description: note.metaDesc,
+  url: canonical,
+  datePublished: '2026-12-01',
+  dateModified: '2026-12-14',
+  articleSection: note.category,
+  author: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: { '@type': 'ImageObject', url: `${SITE.url}/og-cover.png` },
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Briefings', item: `${SITE.url}/briefings/` },
+    { '@type': 'ListItem', position: 3, name: note.title, item: canonical },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: note.faqs.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+
+const briefingNextSteps = [
+  {
+    href: extra.deckHref,
+    label: 'Flight Deck Deep-Link',
+    title: extra.deckLabel.replace(/\s*->\s*$/, ''),
+    desc: 'Jump straight into the interactive drill, mock timer, METAR parser, or chart.',
+  },
+  {
+    href: '/ct-8080-2h/',
+    label: 'Visual Supplement · 12 Plates',
+    title: 'FAA CT-8080-2H Chart & Diagram Gallery',
+    desc: 'Study all 12 unannotated sectional, airport, wind barb, and aerodynamic plates.',
+  },
+  {
+    href: '/pricing/',
+    label: `${SITE.priceDisplay} One-Time Pass`,
+    title: 'Unlock 96-Q Bank, 60-Q Mocks & 4-Page PDF',
+    desc: 'Practice every 2026 ACS scenario and export your personalized 4-page Cram PDF.',
+  },
+];
+---
+
+<BaseLayout
+  title={safeTitle}
+  description={note.metaDesc}
+  canonical={canonical}
+  pageType="briefing_detail"
+  nextSteps={briefingNextSteps}
+  jsonLd={[articleLd, breadcrumbLd, faqLd]}
+>
+  <article class="mx-auto max-w-4xl px-4 sm:px-6 py-10 sm:py-14 space-y-10">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+      <a href="/" class="hover:underline" style="color: var(--muted);">Flight Deck</a>
+      <span style="color: var(--border);">/</span>
+      <a href="/briefings/" class="hover:underline" style="color: var(--muted);">Briefings</a>
+      <span style="color: var(--border);">/</span>
+      <span style="color: var(--accent);">{note.category}</span>
+    </nav>
+
+    <header class="space-y-6" data-track-sec="briefing_hero">
+      <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.14em]">
+        <span
+          class="px-3 py-1 rounded-full font-semibold"
+          style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+        >
+          {note.category}
+        </span>
+        <span style="color: var(--muted);">{note.readMin} min read</span>
+        <span style="color: var(--muted);">2026 FAA Part 107 Edition</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08]" style="color: var(--ink);">
+        {note.title}
+      </h1>
+
+      <!-- Front-Loaded TL;DR & Parameterized Flight Deck Bridge -->
+      <div
+        class="hud-glass rounded-3xl p-6 sm:p-7 space-y-4"
+        style="border-left: 4px solid var(--accent);"
+      >
+        <div class="font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style="color: var(--accent);">
+          Core Exam Rule (TL;DR)
+        </div>
+        <p class="text-sm sm:text-base leading-relaxed font-medium" style="color: var(--ink);">
+          {note.tldr}
+        </p>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <a
+            href={extra.deckHref}
+            class="ui-btn-primary spring-press inline-flex items-center gap-2 px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider"
+          >
+            {extra.deckLabel}
+          </a>
+          <a
+            href={note.studioHref}
+            class="spring-press inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-mono text-xs font-semibold uppercase tracking-wider"
+            style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+          >
+            {note.studioLabel}
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Structured Briefing Sections -->
+    <section class="space-y-6" data-track-sec="briefing_sections">
+      {note.sections.map((sec) => (
+        <div class="hud-glass rounded-2xl p-6 sm:p-7 space-y-4">
+          <h2 class="text-2xl font-bold" style="color: var(--ink);">
+            {sec.heading}
+          </h2>
+          {sec.paragraphs.map((para) => (
+            <p class="text-sm sm:text-base leading-relaxed" style="color: var(--muted);">
+              {para}
+            </p>
+          ))}
+          {sec.formula && (
+            <div
+              class="rounded-xl p-4 font-mono text-xs sm:text-sm overflow-x-auto"
+              style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+            >
+              {sec.formula}
+            </div>
+          )}
+          {sec.bullets && sec.bullets.length > 0 && (
+            <ul class="space-y-2.5 pt-1">
+              {sec.bullets.map((item) => (
+                <li class="flex items-start gap-2.5 text-sm leading-relaxed" style="color: var(--ink);">
+                  <span class="mt-1 inline-block h-2 w-2 rounded-full shrink-0" style="background: var(--accent);"></span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </section>
+
+    <!-- Worked Numerical Reference Table / Checklist -->
+    <section class="space-y-4" data-track-sec="briefing_worked_table">
+      <div class="space-y-1">
+        <span class="font-mono text-[11px] uppercase tracking-[0.14em]" style="color: var(--accent);">
+          Worked Reference Table
+        </span>
+        <h2 class="text-2xl font-bold" style="color: var(--ink);">
+          {extra.heading}
+        </h2>
+        <p class="text-xs sm:text-sm" style="color: var(--muted);">
+          {extra.subtitle}
+        </p>
+      </div>
+
+      <div class="hud-glass rounded-2xl overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[560px]">
+          <thead>
+            <tr style="background: var(--surface-alt); border-bottom: 1px solid var(--border);">
+              <th class="py-3 px-4 font-mono text-[11px] uppercase tracking-wider" style="color: var(--muted);">
+                {extra.headers[0]}
+              </th>
+              <th class="py-3 px-4 font-mono text-[11px] uppercase tracking-wider" style="color: var(--muted);">
+                {extra.headers[1]}
+              </th>
+              <th class="py-3 px-4 font-mono text-[11px] uppercase tracking-wider" style="color: var(--muted);">
+                {extra.headers[2]}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {extra.rows.map((row) => (
+              <tr style="border-bottom: 1px solid var(--border);">
+                <td class="py-3.5 px-4 font-mono text-xs sm:text-sm font-semibold align-top" style="color: var(--ink);">
+                  {row[0]}
+                </td>
+                <td class="py-3.5 px-4 text-xs sm:text-sm align-top leading-relaxed" style="color: var(--muted);">
+                  {row[1]}
+                </td>
+                <td class="py-3.5 px-4 text-xs sm:text-sm font-medium align-top leading-relaxed" style="color: var(--ink);">
+                  {row[2]}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- When to Walk Away / Common Failure Modes Callout -->
+    <section
+      class="hud-glass rounded-3xl p-6 sm:p-7 space-y-4"
+      style="border-left: 4px solid var(--err-ink);"
+      data-track-sec="briefing_failure_modes"
+    >
+      <div class="space-y-1">
+        <span class="font-mono text-[11px] font-bold uppercase tracking-[0.14em]" style="color: var(--err-ink);">
+          When to Walk Away &middot; Common Failure Modes
+        </span>
+        <h2 class="text-xl sm:text-2xl font-bold" style="color: var(--ink);">
+          Exam Traps &amp; Outdated Rules to Skip
+        </h2>
+      </div>
+      <p class="text-sm sm:text-base leading-relaxed font-medium" style="color: var(--ink);">
+        {note.whoShouldSkip}
+      </p>
+      <ul class="space-y-2 text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">
+        {extra.failureModes.map((mode, idx) => (
+          <li class="flex items-start gap-2.5">
+            <span class="font-mono font-bold text-xs mt-0.5" style="color: var(--err-ink);">0{idx + 1}</span>
+            <span>{mode}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <!-- Contextual FTC-Disclosed Affiliate Cards -->
+    <section class="hud-glass rounded-3xl p-6 sm:p-7 space-y-5" data-track-sec="briefing_partners">
+      <div class="flex flex-wrap items-end justify-between gap-2 pb-4" style="border-bottom: 1px solid var(--border);">
+        <div class="space-y-1">
+          <span class="font-mono text-[10px] uppercase tracking-[0.14em]" style="color: var(--accent);">
+            Recommended Part 107 Partners
+          </span>
+          <h2 class="text-xl sm:text-2xl font-bold" style="color: var(--ink);">
+            Courses, Official Charts, Hardware &amp; COI Insurance
+          </h2>
+        </div>
+        <a href="/pricing/" class="font-mono text-xs font-semibold hover:underline" style="color: var(--accent);">
+          Or Unlock $29 Exam Pass &rarr;
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          class="rounded-2xl p-5 flex flex-col justify-between gap-4"
+          style="background: var(--accent-soft); border: 1.5px solid var(--accent);"
+        >
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+              <span class="px-2.5 py-0.5 rounded-full font-bold" style="background: var(--accent); color: var(--accent-ink);">
+                Fastest ROI
+              </span>
+              <span class="font-bold" style="color: var(--ink);">{SITE.priceDisplay} one-time</span>
+            </div>
+            <h3 class="text-base font-bold" style="color: var(--ink);">
+              {SITE.productName}
+            </h3>
+            <p class="text-xs leading-relaxed" style="color: var(--muted);">
+              Unlock all 96 ACS questions, 12 CT-8080-2H visuals, unlimited 60-Q timed PSI mocks, METAR + TAF multi-period decoding, and the personalized 4-page Cram PDF.
+            </p>
+          </div>
+          <a
+            href="/pricing/"
+            class="ui-btn-primary spring-press block w-full text-center px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider"
+          >
+            Unlock {SITE.priceDisplay} Pass &rarr;
+          </a>
+        </div>
+
+        {partnerCards.map((partner) => (
+          <div
+            class="rounded-2xl p-5 flex flex-col justify-between gap-4"
+            style="background: var(--surface-alt); border: 1px solid var(--border);"
+          >
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+                <span
+                  class="px-2.5 py-0.5 rounded-full font-semibold"
+                  style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+                >
+                  {partner.badge}
+                </span>
+                <span style="color: var(--muted);">{partner.priceHint}</span>
+              </div>
+              <h3 class="text-base font-bold" style="color: var(--ink);">
+                {partner.name}
+              </h3>
+              <p class="text-xs leading-relaxed" style="color: var(--muted);">
+                {partner.desc}
+              </p>
+            </div>
+            <a
+              href={`/api/go?p=${partner.slug}&pos=briefing_${note.slug}`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="glass-pill-btn spring-press block w-full text-center px-4 py-2.5 rounded-xl font-mono text-xs font-semibold uppercase tracking-wider"
+            >
+              {partner.ctaLabel}
+            </a>
+          </div>
+        ))}
+      </div>
+
+      <p class="text-[11px] leading-relaxed" style="color: var(--muted);">
+        FTC Affiliate Disclosure: Links routed through <code>/api/go</code> carry <code>rel="sponsored nofollow noopener"</code>. If you sign up or buy study materials, drones, or commercial COI insurance through these partners, Chart107 may earn a referral commission at zero extra cost to you.
+      </p>
+    </section>
+
+    <!-- FAQs -->
+    <section class="space-y-4" data-track-sec="briefing_faq">
+      <h2 class="text-2xl font-bold" style="color: var(--ink);">
+        Frequently Asked Questions
+      </h2>
+      <div class="space-y-3">
+        {note.faqs.map((faq) => (
+          <details class="hud-glass rounded-2xl p-5" open>
+            <summary class="cursor-pointer font-semibold text-sm sm:text-base" style="color: var(--ink);">
+              {faq.q}
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--muted);">
+              {faq.a}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <!-- Related Briefings & Comparisons -->
+    <section class="space-y-5" data-track-sec="briefing_related">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xl font-bold" style="color: var(--ink);">Continue Studying</h2>
+        <a href="/briefings/" class="font-mono text-xs hover:underline" style="color: var(--accent);">
+          All {BRIEFINGS.length} Briefings &rarr;
+        </a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {relatedNotes.map((item) => (
+          <a href={`/briefings/${item.slug}/`} class="hud-glass rounded-2xl p-5 space-y-2 block transition hover:translate-y-[-2px]">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color: var(--accent);">
+              {item.category} &middot; {item.readMin} min
+            </div>
+            <div class="text-sm font-bold leading-snug" style="color: var(--ink);">
+              {item.title}
+            </div>
+          </a>
+        ))}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {relatedComparisons.map((c) => (
+          <a href={`/compare/${c.slug}/`} class="rounded-2xl p-4 space-y-1 block" style="background: var(--surface-alt); border: 1px solid var(--border);">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color: var(--muted);">
+              Comparison &middot; {c.verdictBadge}
+            </div>
+            <div class="text-sm font-bold" style="color: var(--ink);">{c.title}</div>
+          </a>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>

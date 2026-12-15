@@ -1,0 +1,168 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { AIRSPACE_CLASSES, BRIEFINGS, COMPARISONS, QUESTIONS, TOPICS } from '../data/part107';
+
+const title = 'About Chart107: FAA Part 107 Lab & Editorial Policy';
+const description =
+  'How Chart107 builds 14 CFR Part 107 practice exams, live METAR decoding, sectional airspace drills, our $29 Exam Pass model, and independent editorial rules.';
+const canonical = `${SITE.url}/about/`;
+
+const aboutLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: `About ${SITE.name}`,
+  url: canonical,
+  description,
+  mainEntity: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: `${SITE.url}/og-cover.png`,
+    email: SITE.email,
+    description: SITE.description,
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'About', item: canonical },
+  ],
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={canonical}
+  pageType="about"
+  jsonLd={[aboutLd, breadcrumbLd]}
+>
+  <article class="mx-auto max-w-4xl px-4 sm:px-6 py-10 sm:py-14 space-y-10">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+      <a href="/" class="hover:underline" style="color: var(--muted);">Flight Deck</a>
+      <span style="color: var(--border);">/</span>
+      <span style="color: var(--accent);">About</span>
+    </nav>
+
+    <header class="hud-glass rounded-3xl p-6 sm:p-8 space-y-4" data-track-sec="about_hero">
+      <span
+        class="inline-block font-mono text-[10px] font-bold uppercase tracking-[0.14em] px-3 py-1 rounded-full"
+        style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+      >
+        FAA Part 107 Study Methodology &amp; Editorial Charter
+      </span>
+      <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08]" style="color: var(--ink);">
+        About Chart107
+      </h1>
+      <p class="text-sm sm:text-base leading-relaxed" style="color: var(--muted);">
+        Chart107 (<strong style="color: var(--ink);">chart107.com</strong>) is an independent browser-based FAA Part 107 study lab built for commercial drone pilots, aerial photographers, surveyors, and technical operators who want direct active practice rather than bloated $200+ video portals or recurring monthly subscriptions.
+      </p>
+      <div class="flex flex-wrap gap-2.5 pt-2 font-mono text-[11px]" style="color: var(--muted);">
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {TOPICS.length} FAA ACS Domains
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {AIRSPACE_CLASSES.length} Airspace Classes (B-G)
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {QUESTIONS.length} Scenario Bank Items
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {COMPARISONS.length} Matchups &middot; {BRIEFINGS.length} Briefings
+        </span>
+      </div>
+    </header>
+
+    <section class="hud-glass rounded-3xl p-6 sm:p-7 space-y-4" data-track-sec="about_methodology">
+      <h2 class="text-2xl font-bold" style="color: var(--ink);">
+        1. Primary FAA Source Standards
+      </h2>
+      <p class="text-sm sm:text-base leading-relaxed" style="color: var(--muted);">
+        Every question explanation, numeric ceiling calculation, and airspace diagram on Chart107 traces back to published US federal aviation documentation. Our METAR decoder, web pages, and read-only MCP endpoint all execute from the same canonical TypeScript dataset so rules stay consistent across every route.
+      </p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+        <div class="rounded-2xl p-4 space-y-2" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          <div class="font-mono text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            14 CFR Part 107 &amp; Part 89
+          </div>
+          <p class="text-xs leading-relaxed" style="color: var(--muted);">
+            Federal small UAS rules covering weight (&lt;55 lbs), 87 kt speed, 400 ft AGL structure rule, 3 SM visibility, 500 ft cloud clearance, night 3 SM strobes, Operations Over People, and Remote ID.
+          </p>
+        </div>
+        <div class="rounded-2xl p-4 space-y-2" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          <div class="font-mono text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            CT-8080-2H &amp; AIM
+          </div>
+          <p class="text-xs leading-relaxed" style="color: var(--muted);">
+            FAA Airman Knowledge Testing Supplement legends, VFR sectional airspace rings, obstacle MSL/AGL conventions, CTAF/MULTICOM 122.9 MHz frequencies, and Special Use Airspace rules.
+          </p>
+        </div>
+        <div class="rounded-2xl p-4 space-y-2" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          <div class="font-mono text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            AC 00-45 &amp; PHAK
+          </div>
+          <p class="text-xs leading-relaxed" style="color: var(--muted);">
+            Aviation Weather Services METAR/TAF decoding standards, official BKN/OVC/VV ceiling rules, thunderstorm stages, density altitude physics, and 1 / cos(bank) load factor math.
+          </p>
+        </div>
+      </div>
+      <div class="rounded-2xl p-4 text-xs sm:text-sm leading-relaxed" style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);">
+        <strong style="color: var(--ink);">Independence Notice:</strong> Chart107 is an independent study resource and is not affiliated with, endorsed by, or operated by the Federal Aviation Administration (FAA) or PSI Services LLC. Pilots remain responsible for checking active NOTAMs, TFRs, LAANC grids, and official 14 CFR regulations before flight.
+      </div>
+    </section>
+
+    <section class="hud-glass rounded-3xl p-6 sm:p-7 space-y-4" data-track-sec="about_monetization">
+      <h2 class="text-2xl font-bold" style="color: var(--ink);">
+        2. Transparent Pricing &amp; Editorial Independence
+      </h2>
+      <p class="text-sm sm:text-base leading-relaxed" style="color: var(--muted);">
+        Core browser utilities on Chart107 (live METAR + TAF multi-period parser, Class A-G airspace cross-section, 12 CT-8080-2H visual plate previews, 24 free practice questions, a 15-question Free Mini-Mock, and all study briefings) are free to use with zero account registration. We sustain ongoing hosting, regulatory updates, and development through two transparent channels:
+      </p>
+      <ul class="space-y-2.5 text-sm leading-relaxed" style="color: var(--muted);">
+        <li class="rounded-xl p-3.5" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          <strong style="color: var(--ink);">One-Time $29 Full Exam Pass:</strong> Unlocks all 96 ACS questions, 12 CT-8080-2H visuals, unlimited 60-question timed PSI mocks, METAR + TAF multi-period decoding, and the personalized 4-page Exam-Day Cram PDF. No recurring subscriptions, backed by a clear <a href="/refund/" class="underline font-semibold" style="color: var(--accent);">14-day refund policy</a>.
+        </li>
+        <li class="rounded-xl p-3.5" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          <strong style="color: var(--ink);">FTC-Disclosed Aviation Partners:</strong> Pages may link via <code>/api/go</code> with <code>rel="sponsored nofollow noopener"</code> to Pilot Institute, Drone Pilot Ground School, SkyWatch.AI, B&amp;H Photo, or Sporty's Pilot Shop. Partner commissions never dictate our verdicts or "Who Should Skip" warnings.
+        </li>
+        <li class="rounded-xl p-3.5" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          <strong style="color: var(--ink);">Zero Fabricated Ratings:</strong> We never publish synthetic star scores or invented student testimonials. Every comparison cites verifiable pricing, official FAA exam weights, and concrete trade-offs.
+        </li>
+      </ul>
+    </section>
+
+    <section class="hud-glass rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+      <div class="space-y-1.5">
+        <h2 class="text-xl font-bold" style="color: var(--ink);">
+          Need Unlock Support or Spotted a CFR Update?
+        </h2>
+        <p class="text-sm" style="color: var(--muted);">
+          Reach our support desk directly at{' '}
+          <a href={`mailto:${SITE.email}`} class="font-mono font-semibold underline" style="color: var(--accent);">
+            {SITE.email}
+          </a>{' '}
+          or review our response timelines on the contact page.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3 shrink-0 font-mono text-xs">
+        <a
+          href="/contact/"
+          class="spring-press px-4 py-2.5 rounded-xl font-semibold uppercase tracking-wider"
+          style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+        >
+          Contact Us &rarr;
+        </a>
+        <a
+          href="/?mode=drill"
+          class="ui-btn-primary spring-press px-4 py-2.5 font-semibold uppercase tracking-wider"
+        >
+          Start Free Drill &rarr;
+        </a>
+      </div>
+    </section>
+  </article>
+</BaseLayout>

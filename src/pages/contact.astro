@@ -1,0 +1,237 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+
+const title = 'Contact Chart107: Exam Support & FAA Errata';
+const description =
+  'Contact Chart107 at flight@chart107.com for $29 Exam Pass unlock code support, 14 CFR Part 107 errata, bulk school licensing, and aviation partner inquiries.';
+const canonical = `${SITE.url}/contact/`;
+
+const contactLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ContactPage',
+  name: `Contact ${SITE.name}`,
+  url: canonical,
+  description,
+  mainEntity: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    email: SITE.email,
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Contact', item: canonical },
+  ],
+};
+
+const faqs = [
+  {
+    q: 'I purchased the $29 Full Exam Pass and cannot find my unlock code. How do I recover it?',
+    a: 'Check your spam or promotions folder for an email from flight@chart107.com. If it did not arrive within 5 minutes, email flight@chart107.com with the email address or order ID used at checkout and we will resend or re-issue your unlock code within 24 hours.',
+  },
+  {
+    q: 'How do I request a refund under the 14-day guarantee?',
+    a: 'Email flight@chart107.com within 14 calendar days of your $29 purchase with the subject line "Refund Request" and your checkout email or order ID. Approved refunds return to your original payment method within 3 to 5 business days.',
+  },
+  {
+    q: 'Can drone schools, fire departments, or universities license Chart107 for multiple pilots?',
+    a: 'Yes. We offer discounted multi-seat unlock packs for Part 107 classrooms, public-safety UAS teams, and commercial survey crews. Schools can also embed our live METAR and airspace lab free using ?embed=1 on any tool URL.',
+  },
+  {
+    q: 'How quickly do you fix reported FAA 14 CFR Part 107 or METAR parser errata?',
+    a: 'Regulatory citations, sectional chart updates, and METAR edge-case parsing reports are verified against current 14 CFR, AIM, and FAA AC 00-45 documents and patched within 24 to 48 hours.',
+  },
+];
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={canonical}
+  pageType="contact"
+  jsonLd={[contactLd, breadcrumbLd, faqLd]}
+>
+  <article class="mx-auto max-w-4xl px-4 sm:px-6 py-10 sm:py-14 space-y-10">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+      <a href="/" class="hover:underline" style="color: var(--muted);">Flight Deck</a>
+      <span style="color: var(--border);">/</span>
+      <span style="color: var(--accent);">Contact</span>
+    </nav>
+
+    <header class="hud-glass rounded-3xl p-6 sm:p-8 space-y-4" data-track-sec="contact_hero">
+      <span
+        class="inline-block font-mono text-[10px] font-bold uppercase tracking-[0.14em] px-3 py-1 rounded-full"
+        style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+      >
+        Direct Pilot Support &amp; Regulatory Desk
+      </span>
+      <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08]" style="color: var(--ink);">
+        Contact Chart107
+      </h1>
+      <p class="text-sm sm:text-base leading-relaxed" style="color: var(--muted);">
+        Need help activating your $29 2026 Part 107 Full Exam Pass, want to report an FAA 14 CFR citation update or unusual METAR string, or need multi-seat licensing for a commercial drone crew or college flight program? Email our team directly with zero ticket queues or chatbot walls.
+      </p>
+    </header>
+
+    <section
+      class="hud-glass rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+      style="border-left: 4px solid var(--accent);"
+      data-track-sec="contact_email_plate"
+    >
+      <div class="space-y-1.5">
+        <div class="font-mono text-[10px] font-bold uppercase tracking-[0.14em]" style="color: var(--accent);">
+          Official Support Inbox &middot; Direct Human Reply
+        </div>
+        <div class="font-mono text-xl sm:text-2xl font-bold" style="color: var(--ink);">
+          {SITE.email}
+        </div>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">
+          Include your checkout email or order ID for Exam Pass questions, or the exact page URL and CFR section for regulatory errata so we can resolve your request on the first reply.
+        </p>
+      </div>
+      <a
+        href={`mailto:${SITE.email}?subject=Chart107%20Support%20Inquiry`}
+        class="ui-btn-primary spring-press inline-flex items-center justify-center px-5 py-3 font-mono text-xs font-semibold uppercase tracking-wider shrink-0"
+      >
+        Email {SITE.email} &rarr;
+      </a>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5" data-track-sec="contact_topics">
+      <div class="hud-glass rounded-2xl p-5 space-y-2.5">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent);">01 &middot; Exam Pass &amp; Unlock Recovery</span>
+        <h2 class="text-lg font-bold" style="color: var(--ink);">Unlock Codes &amp; 14-Day Refunds</h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">
+          If your browser cleared local storage, you switched from laptop to tablet, or you want a 14-day refund on your one-time $29 purchase, send your checkout email address or order ID and we handle it promptly.
+        </p>
+      </div>
+
+      <div class="hud-glass rounded-2xl p-5 space-y-2.5">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent);">02 &middot; Regulatory &amp; METAR Accuracy</span>
+        <h2 class="text-lg font-bold" style="color: var(--ink);">FAA Errata &amp; Parser Edge Cases</h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">
+          Spotted an FAA rule update, CT-8080-2H figure change, or rare international/military METAR remark that decoded unexpectedly? Send the raw METAR string or question ID and official reference link.
+        </p>
+      </div>
+
+      <div class="hud-glass rounded-2xl p-5 space-y-2.5">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent);">03 &middot; Teams &amp; Flight Schools</span>
+        <h2 class="text-lg font-bold" style="color: var(--ink);">Bulk School &amp; Enterprise Seats</h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">
+          Training 5 to 100+ pilots for a survey firm, fire department, engineering office, or university drone course? Request volume unlock codes with single-invoice billing or embed our free <code>?embed=1</code> METAR widget.
+        </p>
+      </div>
+
+      <div class="hud-glass rounded-2xl p-5 space-y-2.5">
+        <span class="font-mono text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent);">04 &middot; Partners &amp; Press</span>
+        <h2 class="text-lg font-bold" style="color: var(--ink);">Aviation Partners &amp; MCP Access</h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">
+          Authorized drone hardware dealers, Part 107 ground schools, aviation insurers, journalists, or AI developers integrating our read-only <code>https://chart107.com/mcp</code> JSON-RPC endpoint can contact us directly here.
+        </p>
+      </div>
+    </section>
+
+    <!-- Required Response SLA Table -->
+    <section class="space-y-4" data-track-sec="contact_sla">
+      <div class="space-y-1">
+        <span class="font-mono text-[11px] uppercase tracking-[0.14em]" style="color: var(--accent);">
+          Service Level Targets
+        </span>
+        <h2 class="text-2xl font-bold" style="color: var(--ink);">
+          Inquiry Routing &amp; Response SLA Table
+        </h2>
+      </div>
+      <div class="hud-glass rounded-2xl overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse min-w-[540px]">
+          <thead>
+            <tr style="background: var(--surface-alt); border-bottom: 1px solid var(--border); color: var(--muted);">
+              <th class="px-4 py-3.5 font-mono text-[11px] uppercase">Support Queue</th>
+              <th class="px-4 py-3.5 font-mono text-[11px] uppercase">What to Include in Your Email</th>
+              <th class="px-4 py-3.5 font-mono text-[11px] uppercase">Target Response SLA</th>
+            </tr>
+          </thead>
+          <tbody style="color: var(--muted);">
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td class="px-4 py-3.5 font-semibold" style="color: var(--ink);">Unlock Code Support</td>
+              <td class="px-4 py-3.5">Checkout email address, order ID, and device/browser used</td>
+              <td class="px-4 py-3.5 font-mono font-semibold" style="color: var(--accent);">Under 24 hours</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td class="px-4 py-3.5 font-semibold" style="color: var(--ink);">FAA Regulatory Errata</td>
+              <td class="px-4 py-3.5">Page URL, question ID or raw METAR, and 14 CFR / AIM citation</td>
+              <td class="px-4 py-3.5 font-mono font-semibold" style="color: var(--accent);">24-48 hours</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td class="px-4 py-3.5 font-semibold" style="color: var(--ink);">Bulk School/Team Licensing</td>
+              <td class="px-4 py-3.5">Organization name, pilot seat count, and target exam dates</td>
+              <td class="px-4 py-3.5 font-mono font-semibold" style="color: var(--accent);">1-2 business days</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3.5 font-semibold" style="color: var(--ink);">Affiliate/Press</td>
+              <td class="px-4 py-3.5">Publication or aviation brand URL, media kit, or partner details</td>
+              <td class="px-4 py-3.5 font-mono font-semibold" style="color: var(--accent);">2-3 business days</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="space-y-1.5 text-xs sm:text-sm list-disc pl-5" style="color: var(--muted);">
+        <li>Direct support inbox: <strong style="color: var(--ink);">{SITE.email}</strong> (no automated ticket portals).</li>
+        <li>Refund eligibility: 14 calendar days from purchase date on the one-time $29 Exam Pass (see <a href="/refund/" class="underline font-semibold" style="color: var(--accent);">Refund Policy</a>).</li>
+        <li>Read-only AI Agent access: JSON-RPC 2.0 endpoint live at <code class="font-mono text-xs">https://chart107.com/mcp</code> (30 req/min/IP).</li>
+      </ul>
+    </section>
+
+    <!-- 4-Item FAQ -->
+    <section class="space-y-3" data-track-sec="contact_faq">
+      <h2 class="text-2xl font-bold" style="color: var(--ink);">
+        Common Support Questions
+      </h2>
+      {faqs.map((faq) => (
+        <details class="hud-glass rounded-2xl p-5" open>
+          <summary class="cursor-pointer font-semibold text-sm sm:text-base" style="color: var(--ink);">
+            {faq.q}
+          </summary>
+          <p class="mt-2 text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">
+            {faq.a}
+          </p>
+        </details>
+      ))}
+    </section>
+
+    <section class="hud-glass rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+      <span class="text-sm" style="color: var(--muted);">
+        Looking to start studying right now? Jump straight into the interactive Flight Deck:
+      </span>
+      <div class="flex flex-wrap gap-2.5 font-mono text-xs">
+        <a href="/?mode=drill" class="ui-btn-primary spring-press px-3.5 py-2 font-semibold">
+          Exam Lab &rarr;
+        </a>
+        <a href="/metar/" class="spring-press px-3.5 py-2 rounded-xl font-semibold" style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);">
+          METAR Lab &rarr;
+        </a>
+        <a href="/airspace/" class="spring-press px-3.5 py-2 rounded-xl font-semibold" style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);">
+          Airspace &rarr;
+        </a>
+        <a href="/pricing/" class="spring-press px-3.5 py-2 rounded-xl font-semibold" style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);">
+          $29 Pass &rarr;
+        </a>
+      </div>
+    </section>
+  </article>
+</BaseLayout>

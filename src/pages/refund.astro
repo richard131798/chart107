@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RefundPolicy from '@mf/core/legal/RefundPolicy.astro';
+import { SITE } from '../config/site';
+
+const canonical = `${SITE.url}/refund/`;
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Refund Policy', item: canonical },
+  ],
+};
+---
+<BaseLayout
+  title={`14-Day Refund Policy | ${SITE.name}`}
+  description={`Clear 14-day refund and cancellation policy for the one-time ${SITE.priceDisplay} 2026 Part 107 Full Exam Pass on ${SITE.name} (${SITE.domain}).`}
+  canonical={canonical}
+  pageType="refund"
+  jsonLd={[breadcrumbLd]}
+>
+  <RefundPolicy site={SITE} />
+  <section class="mx-auto max-w-3xl px-4 pb-14 sm:px-6 space-y-4">
+    <div class="hud-glass rounded-2xl p-6 space-y-3 text-sm leading-relaxed" style="color: var(--muted);">
+      <h2 class="text-base font-bold" style="color: var(--ink);">
+        4. {SITE.productName} ({SITE.priceDisplay} One-Time) &amp; Third-Party Partner Notes
+      </h2>
+      <p>
+        Your <strong style="color: var(--ink);">{SITE.priceDisplay} one-time purchase</strong> of the {SITE.productName} on {SITE.domain} is backed by our 14-day refund guarantee with zero recurring subscriptions or automatic renewals. To request a refund, email{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color: var(--accent);">{SITE.email}</a>{' '}
+        within 14 calendar days with your checkout email address or order ID.
+      </p>
+      <p>
+        <strong style="color: var(--ink);">Third-Party Partner Links:</strong> {SITE.name} also includes clearly disclosed affiliate links routed via <code>/api/go</code> to third-party aviation providers (Pilot Institute, Drone Pilot Ground School, SkyWatch.AI, B&amp;H Photo, and Sporty's Pilot Shop). Purchases made on those external websites are governed directly by each provider's own billing and refund policy.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

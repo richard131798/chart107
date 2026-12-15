@@ -1,0 +1,221 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { AIRSPACE_CLASSES, COMPARISONS, TOPICS } from '../../data/part107';
+
+const title = 'FAA Part 107 Comparisons (2026) | Chart107';
+const description =
+  'Winner-first FAA Part 107 comparisons: Chart107 ($29) vs Pilot Institute, Drone Pilot Ground School, TRUST vs Part 107, LAANC vs DroneZone, and Class E traps.';
+const canonical = `${SITE.url}/compare/`;
+
+const collectionLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'FAA Part 107 Prep & Regulatory Comparisons',
+  description,
+  url: canonical,
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: COMPARISONS.length,
+    itemListElement: COMPARISONS.map((c, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: c.title,
+      url: `${SITE.url}/compare/${c.slug}/`,
+    })),
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Comparisons', item: canonical },
+  ],
+};
+
+const hubFaqs = [
+  {
+    q: 'Do I need a $200+ video course to pass the 2026 FAA Part 107 exam?',
+    a: 'No. If you prefer active practice over 15+ hours of video lectures, you can pair the official FAA Remote Pilot Study Guide (FAA-G-8082-22) with interactive METAR decoding, sectional airspace drills, and timed mock exams on Chart107 ($29 one-time).',
+  },
+  {
+    q: 'Which single airspace comparison accounts for the most missed Part 107 questions?',
+    a: 'Dashed magenta Class E surface areas (ATC authorization required) versus faded magenta Class E 700 ft AGL transition areas (Class G uncontrolled below 700 ft AGL) appears on nearly every PSI exam.',
+  },
+  {
+    q: 'Does every comparison link directly into an interactive simulator?',
+    a: 'Yes. Every comparison page includes a parameterized Flight Deck link so you can immediately verify METAR limits, airspace floors, or timed exam questions in your browser.',
+  },
+];
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: hubFaqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={canonical}
+  pageType="compare_hub"
+  jsonLd={[collectionLd, breadcrumbLd, faqLd]}
+>
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-12">
+    <header
+      class="hud-glass rounded-3xl p-6 sm:p-9 space-y-5"
+      data-track-sec="compare_hub_hero"
+    >
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+        <a href="/" class="hover:underline" style="color: var(--muted);">Flight Deck</a>
+        <span style="color: var(--border);">/</span>
+        <span style="color: var(--accent);">Comparisons</span>
+      </nav>
+
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div class="space-y-3 max-w-3xl">
+          <h1
+            class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08]"
+            style="color: var(--ink);"
+          >
+            FAA Part 107 Prep, Airspace &amp; Waiver Matchups
+          </h1>
+          <p class="text-sm sm:text-base leading-relaxed" style="color: var(--muted);">
+            Direct winner-first comparisons built from 14 CFR Part 107 citations, verified 2026 prep pricing, and PSI testing center realities. Every breakdown tells you which option wins, who should skip each choice, and where to practice right now.
+          </p>
+        </div>
+
+        <a
+          href="/?mode=drill"
+          class="ui-btn-primary spring-press inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-mono font-semibold uppercase tracking-wider shrink-0"
+        >
+          Launch Free Part 107 Drill &rarr;
+        </a>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5 pt-1 font-mono text-[11px]" style="color: var(--muted);">
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {COMPARISONS.length} Audited Matchups
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {TOPICS.length} FAA ACS Domains
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {AIRSPACE_CLASSES.length} Airspace Classes (B-G)
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          2026 PSI Fee: $175
+        </span>
+      </div>
+    </header>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6" data-track-sec="compare_hub_grid">
+      {COMPARISONS.map((comp, idx) => (
+        <article
+          class="hud-glass rounded-2xl p-6 flex flex-col justify-between gap-5 transition hover:translate-y-[-2px]"
+        >
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+              <span
+                class="px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider"
+                style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+              >
+                0{idx + 1} &middot; Winner-First
+              </span>
+              <span style="color: var(--muted);">
+                {comp.rows.length} Criteria
+              </span>
+            </div>
+
+            <div class="space-y-2">
+              <div class="font-mono text-xs font-medium" style="color: var(--muted);">
+                {comp.leftName} vs {comp.rightName}
+              </div>
+              <h2 class="text-xl sm:text-2xl font-bold leading-snug" style="color: var(--ink);">
+                <a href={`/compare/${comp.slug}/`} class="hover:underline">
+                  {comp.title}
+                </a>
+              </h2>
+            </div>
+
+            <div
+              class="rounded-xl px-3.5 py-2.5 font-mono text-xs font-semibold"
+              style="background: var(--surface-alt); border-left: 3px solid var(--accent); color: var(--ink);"
+            >
+              Verdict: {comp.verdictBadge}
+            </div>
+
+            <p class="text-sm leading-relaxed" style="color: var(--muted);">
+              {comp.winnerSummary}
+            </p>
+          </div>
+
+          <div class="pt-3 flex flex-wrap items-center justify-between gap-3" style="border-top: 1px solid var(--border);">
+            <a
+              href={`/compare/${comp.slug}/`}
+              class="ui-btn-primary spring-press inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-semibold uppercase tracking-wider"
+            >
+              Read Full Breakdown &rarr;
+            </a>
+            <a
+              href={comp.studioHref}
+              class="text-xs font-mono font-medium hover:underline"
+              style="color: var(--accent);"
+            >
+              {comp.studioLabel}
+            </a>
+          </div>
+        </article>
+      ))}
+    </section>
+
+    <section class="hud-glass rounded-3xl p-6 sm:p-8 space-y-5" data-track-sec="compare_hub_faq">
+      <div class="space-y-1">
+        <span class="font-mono text-[11px] uppercase tracking-[0.14em]" style="color: var(--accent);">
+          Quick Decision FAQs
+        </span>
+        <h2 class="text-2xl font-bold" style="color: var(--ink);">
+          Choosing the Right Part 107 Prep &amp; Airspace Workflow
+        </h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {hubFaqs.map((faq) => (
+          <div class="rounded-2xl p-5 space-y-2" style="background: var(--surface-alt); border: 1px solid var(--border);">
+            <h3 class="text-sm font-bold leading-snug" style="color: var(--ink);">{faq.q}</h3>
+            <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">{faq.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="hud-glass rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4" data-track-sec="compare_hub_links">
+      <div class="space-y-1">
+        <h2 class="text-lg font-bold" style="color: var(--ink);">Ready to Test Your Score Under Real FAA Conditions?</h2>
+        <p class="text-xs sm:text-sm" style="color: var(--muted);">
+          Switch directly into live METAR decoding, Class B-G sectional airspace diagrams, or timed Part 107 practice drills.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2.5 font-mono text-xs">
+        <a href="/?mode=metar" class="spring-press px-3.5 py-2 rounded-xl font-semibold" style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);">
+          METAR Lab &rarr;
+        </a>
+        <a href="/?mode=airspace" class="spring-press px-3.5 py-2 rounded-xl font-semibold" style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);">
+          Airspace Lab &rarr;
+        </a>
+        <a href="/briefings/" class="spring-press px-3.5 py-2 rounded-xl font-semibold" style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);">
+          Study Briefings &rarr;
+        </a>
+        <a href="/pricing/" class="ui-btn-primary spring-press px-3.5 py-2 rounded-xl font-semibold">
+          $29 Exam Pass &rarr;
+        </a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

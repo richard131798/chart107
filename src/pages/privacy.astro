@@ -1,0 +1,24 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PrivacyPolicy from '@mf/core/legal/PrivacyPolicy.astro';
+import { SITE } from '../config/site';
+
+const canonical = `${SITE.url}/privacy/`;
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Privacy Policy', item: canonical },
+  ],
+};
+---
+<BaseLayout
+  title={`Privacy Policy | ${SITE.name}`}
+  description={`Privacy Policy for ${SITE.name} (${SITE.domain}): browser-local quiz/METAR processing, $29 Exam Pass order records, analytics disclosures, and GDPR/CCPA rights.`}
+  canonical={canonical}
+  pageType="privacy"
+  jsonLd={[breadcrumbLd]}
+>
+  <PrivacyPolicy site={SITE} />
+</BaseLayout>

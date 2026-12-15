@@ -1,0 +1,302 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { QUESTIONS } from '../data/part107';
+import { CT8080_FIGURE_LIST } from '../lib/ct8080-figures';
+
+const pageTitle = 'FAA CT-8080-2H Visual Figures Guide (2026) | Chart107';
+const pageDesc =
+  'Preview all 12 unannotated FAA CT-8080-2H sectional chart, airspace, airport marking, wind barb, and load factor figures with direct Part 107 Flight Deck practice links.';
+const canonical = `${SITE.url}/ct-8080-2h/`;
+
+const questionMetaById = new Map(QUESTIONS.map((q) => [q.id, q]));
+
+const faqs = [
+  {
+    q: 'Do I receive the FAA CT-8080-2H Testing Supplement during the real PSI Part 107 exam?',
+    a: 'Yes. The PSI testing center hands you the official FAA Airman Knowledge Testing Supplement (FAA-CT-8080-2H) containing full-color VFR sectional chart excerpts, airport diagrams, weather station models, and the complete sectional legend in the opening pages.',
+  },
+  {
+    q: 'Why are Chart107 CT-8080-2H figures drawn without spoiler annotations?',
+    a: 'Real PSI exam plates never label answers directly on the chart. Practicing on clean, unannotated plates trains you to read dashed vs faded magenta rings, [-26] ceilings, 1-minute lat/lon ticks, and wind barb feathers under real test conditions.',
+  },
+  {
+    q: 'Which of the 12 CT-8080-2H visual drills are free vs included in the $29 Exam Pass?',
+    a: 'Three visual chart drills (Class E surface vs 700 ft, Class D [-26], and Tower 1549 (349)) are unlocked free in the Flight Deck. All 12 visual plates, 96 ACS questions, unlimited 60-Q timed PSI mocks, and the 4-page personalized Cram PDF unlock with the one-time $29 Exam Pass.',
+  },
+];
+
+const collectionLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'FAA CT-8080-2H Part 107 Visual Figures Gallery',
+  description: pageDesc,
+  url: canonical,
+  hasPart: CT8080_FIGURE_LIST.map((fig) => ({
+    '@type': 'CreativeWork',
+    name: `${fig.plateCode}: ${fig.title}`,
+    description: fig.studyNote,
+    url: `${SITE.url}/?mode=drill&q=${fig.linkedQuestionId}`,
+  })),
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'CT-8080-2H Visual Figures', item: canonical },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const galleryNextSteps = [
+  {
+    href: '/?mode=drill&topic=airspace-sectional-charts',
+    label: 'Interactive Flight Deck',
+    title: 'Drill Sectional & Airspace Questions Live',
+    desc: 'Practice CT-8080-2H chart scenarios with instant 14 CFR explanations.',
+  },
+  {
+    href: '/metar/',
+    label: 'Live Weather Engine',
+    title: 'FAA METAR & TAF Multi-Period Decoder',
+    desc: 'Check visibility, BKN/OVC ceilings, and TEMPO/FM blocks against 14 CFR 107.51.',
+  },
+  {
+    href: '/pricing/',
+    label: `${SITE.priceDisplay} One-Time Pass`,
+    title: 'Unlock All 96 Qs, 12 Visuals & 4-Page PDF',
+    desc: 'Get all 9 Pro CT-8080-2H visual drills, 60-Q timed mocks, and Cram PDF.',
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonical={canonical}
+  pageType="guide"
+  nextSteps={galleryNextSteps}
+  jsonLd={[collectionLd, breadcrumbLd, faqLd]}
+>
+  <section class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-12 space-y-10" data-track-sec="ct8080_hero">
+    <header class="space-y-4">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-xs" style="color: var(--ink-secondary);">
+        <a href="/" class="hover:underline" style="color: var(--accent);">Home</a>
+        <span>/</span>
+        <span style="color: var(--ink-primary); font-weight: 600;">CT-8080-2H Visual Figures</span>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider border"
+          style="background: var(--surface-glass); border-color: var(--border-glass); color: var(--accent);"
+        >
+          FAA-CT-8080-2H TESTING SUPPLEMENT
+        </span>
+        <span class="font-mono text-xs" style="color: var(--ink-secondary);">
+          12 Unannotated Vector Plates · Direct Flight Deck Deep-Links
+        </span>
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight" style="color: var(--ink-primary);">
+        12 High-Yield FAA CT-8080-2H Visual Figures for Part 107
+      </h1>
+
+      <p class="max-w-3xl text-sm sm:text-base leading-relaxed" style="color: var(--ink-secondary);">
+        Study every high-frequency visual plate tested on the 2026 FAA UAG exam: Class B/D/E sectional cutouts, obstacle tower elevations, Military Training Routes, airport holding markings, segmented circles, surface wind barbs, 1-minute lat/lon grids, and 60-degree load factor vectors. Each diagram is intentionally unannotated so you build real PSI test-day recognition.
+      </p>
+
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a
+          href="/?mode=drill&q=q21"
+          class="ui-btn-primary spring-press rounded-xl px-5 py-3 text-sm font-extrabold"
+        >
+          Start Visual Chart Drills Free →
+        </a>
+        <a
+          href="/pricing/"
+          class="glass-pill-btn spring-press rounded-xl px-4 py-3 font-mono text-xs font-bold"
+          style="color: var(--ink-primary);"
+        >
+          Unlock All 12 Visual Drills ({SITE.priceDisplay}) →
+        </a>
+      </div>
+    </header>
+
+    <!-- 12 Visual Plates Grid -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5" data-track-sec="ct8080_gallery">
+      {CT8080_FIGURE_LIST.map((fig) => {
+        const linkedQ = questionMetaById.get(fig.linkedQuestionId);
+        const isFree = linkedQ?.tier === 'free';
+        return (
+          <article
+            class="glass-island-strong rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
+            style="background: var(--surface-glass); border-color: var(--border-glass);"
+          >
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold"
+                    style="background: var(--accent-soft); color: var(--accent);"
+                  >
+                    {fig.plateCode}
+                  </span>
+                  <span class="font-mono text-[11px] font-semibold" style="color: var(--ink-secondary);">
+                    {fig.cfrRef}
+                  </span>
+                </div>
+                <span
+                  class="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase"
+                  style={isFree ? 'background: var(--ok-bg); color: var(--ok-ink);' : 'background: var(--warn-bg); color: var(--warn-ink);'}
+                >
+                  {isFree ? 'Free Drill' : 'Pro Bank'}
+                </span>
+              </div>
+
+              <h2 class="font-display text-base sm:text-lg font-bold leading-snug" style="color: var(--ink-primary);">
+                {fig.title}
+              </h2>
+
+              <div
+                class="c107-figure-wrap rounded-xl overflow-hidden border"
+                style="border-color: var(--divider); background: var(--input-bg);"
+              >
+                <div class="p-2 max-w-lg mx-auto c107-figure-stage" set:html={fig.svg} />
+              </div>
+
+              <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+                <strong style="color: var(--ink-primary);">How to Read It: </strong>
+                {fig.studyNote}
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color: var(--divider);">
+              <a
+                href={`/?mode=drill&q=${fig.linkedQuestionId}`}
+                class="ui-btn-primary spring-press rounded-full px-4 py-2 font-mono text-xs font-bold"
+              >
+                Practice in Flight Deck →
+              </a>
+              <a
+                href={`/topics/${fig.linkedTopic}/`}
+                class="font-mono text-[11px] font-semibold hover:underline"
+                style="color: var(--accent);"
+              >
+                Read Topic Guide
+              </a>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+
+    <!-- Quick-Scan 12-Figure Reference Table -->
+    <section class="space-y-3" data-track-sec="ct8080_index_table">
+      <div class="space-y-1">
+        <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+          QUICK-SCAN CT-8080-2H PLATE INDEX
+        </div>
+        <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+          All 12 FAA Visual Plates, CFR Citations &amp; Study Focus
+        </h2>
+      </div>
+      <div class="glass-island-strong overflow-x-auto rounded-2xl" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b" style="border-color: var(--divider); color: var(--ink-primary);">
+              <th class="px-4 py-3 font-bold whitespace-nowrap">Plate</th>
+              <th class="px-4 py-3 font-bold">Visual Diagram</th>
+              <th class="px-4 py-3 font-bold whitespace-nowrap">Citation</th>
+              <th class="px-4 py-3 font-bold whitespace-nowrap">Flight Deck Drill</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color: var(--divider); color: var(--ink-secondary);">
+            {CT8080_FIGURE_LIST.map((fig) => (
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-xs font-bold whitespace-nowrap" style="color: var(--accent);">{fig.plateCode}</td>
+                <td class="px-4 py-2.5 font-medium" style="color: var(--ink-primary);">{fig.title}</td>
+                <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap">{fig.cfrRef}</td>
+                <td class="px-4 py-2.5 whitespace-nowrap">
+                  <a href={`/?mode=drill&q=${fig.linkedQuestionId}`} class="font-mono text-xs font-bold hover:underline" style="color: var(--accent);">
+                    Open {fig.linkedQuestionId.toUpperCase()} →
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Exam-Day CT-8080-2H Checklist + Who Should Skip -->
+    <section
+      class="glass-island-strong rounded-2xl p-5 sm:p-6 space-y-3"
+      style="background: var(--warn-bg); border: 1px solid var(--warn-border);"
+      data-track-sec="ct8080_tips"
+    >
+      <div class="font-mono text-xs font-bold uppercase tracking-wider" style="color: var(--warn-ink);">
+        PSI Test-Day CT-8080-2H Rules &amp; When to Walk Away
+      </div>
+      <ul class="space-y-1.5 text-xs sm:text-sm leading-relaxed pl-4 list-disc" style="color: var(--ink-primary);">
+        <li>Flip to the front legend pages of the paper CT-8080-2H booklet during your PSI exam if you ever blank on a sectional symbol or airport data block abbreviation.</li>
+        <li>Use the edge of your PSI scratch paper as a straightedge when counting 1-minute latitude/longitude ticks on coordinate questions.</li>
+        <li>Skip memorizing real-world airport frequencies outside your local area: PSI tests your ability to read symbols directly from the printed plate.</li>
+      </ul>
+    </section>
+
+    <!-- Primary $29 Exam Pass Banner -->
+    <section
+      class="glass-island-strong rounded-3xl p-6 sm:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-5"
+      style="background: var(--accent-soft); border: 1.5px solid var(--accent);"
+      data-track-sec="ct8080_pass_cta"
+    >
+      <div class="space-y-1.5 max-w-2xl">
+        <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+          2026 FULL EXAM PASS · {SITE.priceDisplay} ONE-TIME
+        </div>
+        <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+          Unlock All 12 Visual Drills, 96 ACS Questions &amp; 4-Page Cram PDF
+        </h2>
+        <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+          Run unlimited 60-question 2-hour PSI timed mocks with randomized option ordering, persistent missed-question remediation, and a personalized 4-page printable Cram PDF backed by a 14-day refund guarantee.
+        </p>
+      </div>
+      <a
+        href="/pricing/"
+        class="ui-btn-primary spring-press shrink-0 rounded-xl px-5 py-3 text-sm font-extrabold"
+      >
+        Unlock {SITE.priceDisplay} Exam Pass →
+      </a>
+    </section>
+
+    <!-- FAQ -->
+    <section class="space-y-3" data-track-sec="ct8080_faq">
+      <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+        FAA CT-8080-2H Testing Supplement FAQ
+      </h2>
+      <div class="space-y-2.5">
+        {faqs.map((faq) => (
+          <details class="glass-island rounded-xl p-5" open>
+            <summary class="cursor-pointer font-bold text-sm sm:text-base list-none flex items-center justify-between gap-2" style="color: var(--ink-primary);">
+              <span>{faq.q}</span>
+              <span class="font-mono text-xs" style="color: var(--accent);">+</span>
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </section>
+</BaseLayout>

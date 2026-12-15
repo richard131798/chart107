@@ -1,0 +1,838 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+import { METAR_PRESETS, TAF_PRESETS, decodeMetar } from '../data/part107';
+
+const pageTitle = 'Part 107 METAR & TAF Decoder Checker | Chart107';
+const pageDesc =
+  'Decode FAA METAR and TAF weather reports for Part 107 drone flights: 3 SM visibility, M1/4SM LIFR detection, BKN/OVC ceiling minus 500 ft math, FM/TEMPO blocks, and wind shear.';
+
+const initialRaw = METAR_PRESETS[0].raw;
+const initialDecoded = decodeMetar(initialRaw);
+const initialDeckHref = `/?mode=metar&raw=${encodeURIComponent(initialRaw)}`;
+
+const pilotInstitute = SITE.defaultAffiliates.find((a) => a.slug === 'pilotinstitute');
+
+const syntaxRows = [
+  {
+    field: 'Station ID',
+    sample: 'KJFK / TAF AMD KSFO',
+    meaning: '4-letter ICAO airport identifier (contiguous US starts with K; Alaska PA, Hawaii PH). Handles METAR, SPECI, TAF AMD, and TAF COR.',
+    examRule: 'Match the station ID in the prompt to the exact line in CT-8080-2H; never confuse station letters like KCTS with weather codes.',
+  },
+  {
+    field: 'Zulu Time',
+    sample: '141851Z',
+    meaning: 'Day 14 of the current month at 18:51 UTC (Zulu time). Routine METARs issue ~51-55 min past the hour.',
+    examRule: 'SPECI replaces METAR when weather crosses critical thresholds mid-hour.',
+  },
+  {
+    field: 'Wind & Gusts',
+    sample: '31015G24KT / WS020',
+    meaning: 'Wind blowing FROM 310 degrees TRUE at 15 knots, gusting 24 knots (~28 mph). WS020/33045KT reports low-level wind shear at 2,000 ft AGL.',
+    examRule: 'Printed METAR/TAF wind is True North; spoken ATIS/AWOS/Tower wind is Magnetic North.',
+  },
+  {
+    field: 'Visibility',
+    sample: 'M1/4SM / 1 1/2SM / P6SM',
+    meaning: 'Prevailing visibility in statute miles (SM). M1/4SM means less than 1/4 SM (LIFR); P6SM means greater than 6 SM.',
+    examRule: '14 CFR §107.51(c) requires >= 3 SM visibility in ALL airspace; any visibility < 3 SM zeroes legal altitude (0 ft AGL NO-GO).',
+  },
+  {
+    field: 'Weather Codes',
+    sample: '-SHRA / +TSRA / FZRA / BLSN',
+    meaning: '- Light, + Heavy; SH showers, TS thunderstorm, FZ freezing, BR mist (5/8-6 SM), FG fog (< 5/8 SM), BLSN blowing snow, SQ squalls, GR hail.',
+    examRule: 'Strip RMK remarks before evaluating active weather; any TS or CB signals severe convective shear and microburst risk.',
+  },
+  {
+    field: 'Sky & Ceiling',
+    sample: 'SCT006 BKN018 VV003',
+    meaning: 'Cloud bases in hundreds of feet AGL (BKN018 = 1,800 ft AGL). ONLY BKN, OVC, and VV form an official ceiling.',
+    examRule: 'Subtract 500 ft from the lowest BKN/OVC/VV ceiling (§107.51(d)). FEW and SCT are NOT ceilings.',
+  },
+  {
+    field: 'TAF Change Groups',
+    sample: 'FM150200 / TEMPO / BECMG',
+    meaning: 'FM = rapid permanent change; TEMPO = temporary (<1 hr at a time); BECMG = gradual shift; PROB30/40 = 30%-40% probability.',
+    examRule: 'TAF covers a 5 SM radius around the airport for 24 to 30 hours; check each time block separately for Part 107 legality.',
+  },
+  {
+    field: 'Temp / Altimeter',
+    sample: '12/08 A2982',
+    meaning: 'Ambient temp & dewpoint in Celsius (M = minus) and barometric pressure 29.82 inHg (standard = 29.92 inHg at 15C).',
+    examRule: 'Temp/dewpoint spread <= 2C flags sudden fog/stratus; low pressure + heat + high elevation raises density altitude.',
+  },
+];
+
+const faqs = [
+  {
+    q: 'How do I calculate maximum legal drone altitude from a METAR ceiling?',
+    a: 'First verify visibility is at least 3 statute miles (§107.51(c)): if visibility is below 3 SM, max legal altitude is 0 ft AGL (NO-GO). When visibility >= 3 SM, find the lowest Broken (BKN), Overcast (OVC), or Vertical Visibility (VV) layer in feet AGL, subtract 500 feet (§107.51(d)), and cap at 400 ft AGL.',
+  },
+  {
+    q: 'What does M1/4SM mean in a METAR or TAF?',
+    a: 'The prefix "M" before a visibility fraction means "less than." M1/4SM indicates visibility is less than 1/4 statute mile (LIFR), making any Part 107 launch illegal (0 ft AGL NO-GO).',
+  },
+  {
+    q: 'Do FEW or SCT (Scattered) clouds count as a ceiling on the FAA Part 107 exam?',
+    a: 'No. Under FAA weather standards (AC 00-45), only Broken (BKN, 5/8-7/8 sky coverage), Overcast (OVC, 8/8), and Vertical Visibility (VV) constitute an official ceiling. You must still stay 500 ft below and 2,000 ft horizontally away from any actual cloud.',
+  },
+  {
+    q: 'What is the difference between a METAR and a TAF on the Part 107 test?',
+    a: 'A METAR is an observed current weather report issued hourly at an airport. A TAF (Terminal Aerodrome Forecast) predicts weather within a 5 SM radius for 24 to 30 hours using chronological change blocks: FM (rapid permanent), TEMPO (<1 hr), BECMG (gradual), and PROB30/40.',
+  },
+];
+
+const appLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Chart107 FAA Part 107 METAR & TAF Decoder',
+  url: `${SITE.url}/metar/`,
+  applicationCategory: 'EducationalApplication',
+  operatingSystem: 'Any (Web Browser)',
+  description: pageDesc,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'METAR & TAF Decoder', item: `${SITE.url}/metar/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const isInitialSpreadTight = initialDecoded.spreadC !== null && 2 >= initialDecoded.spreadC;
+
+const metarNextSteps = [
+  {
+    href: '/topics/aviation-weather-metar-taf/',
+    label: 'ACS Domain · 11%-16%',
+    title: 'Aviation Weather, METAR & TAF Study Guide',
+    desc: 'Review stable vs unstable air, thunderstorm stages, and worked free weather questions.',
+  },
+  {
+    href: '/ct-8080-2h/',
+    label: 'Visual Plates · 12 SVGs',
+    title: 'FAA CT-8080-2H Chart & Weather Figures',
+    desc: 'Inspect wind barbs, airspace rings, obstacle heights, and segmented circle plates.',
+  },
+  {
+    href: '/pricing/',
+    label: `${SITE.priceDisplay} One-Time Pass`,
+    title: 'Unlock 96-Q Bank, 60-Q Mocks & 4-Page PDF',
+    desc: 'Download the free 1-page sample or activate full timed PSI exam simulations.',
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  pageType="tool"
+  nextSteps={metarNextSteps}
+  jsonLd={[appLd, breadcrumbLd, faqLd]}
+>
+  <section class="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-10 space-y-6 sm:space-y-10" data-track-sec="metar_hero">
+    <!-- Breadcrumb + Compact Mobile Header -->
+    <header class="space-y-2 sm:space-y-3">
+      <nav aria-label="Breadcrumb" class="hidden sm:flex items-center gap-2 font-mono text-xs" style="color: var(--ink-secondary);">
+        <a href="/" class="hover:underline" style="color: var(--accent);">Home</a>
+        <span>/</span>
+        <span style="color: var(--ink-primary); font-weight: 600;">METAR &amp; TAF Decoder</span>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 sm:px-3 sm:py-1 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider border"
+          style="background: var(--surface-glass); border-color: var(--border-glass); color: var(--accent);"
+        >
+          14 CFR §107.51 VFR &amp; TAF ENGINE
+        </span>
+        <span class="hidden sm:inline font-mono text-xs" style="color: var(--ink-secondary);">
+          3 SM Visibility · 500 ft Below · FM / TEMPO / BECMG / WS
+        </span>
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight" style="color: var(--ink-primary);">
+        FAA Part 107 METAR &amp; TAF Decoder
+      </h1>
+
+      <p class="hidden sm:block max-w-3xl text-sm sm:text-base leading-relaxed" style="color: var(--ink-secondary);">
+        Paste any raw US METAR, SPECI, or multi-period TAF string below. The parser strips RMK remarks cleanly, decodes fractional/M visibility (M1/4SM, 1 1/2SM, P6SM), splits TAF FM/TEMPO/BECMG/WS blocks with cloud inheritance, and checks 14 CFR §107.51 legality automatically.
+      </p>
+    </header>
+
+    <!-- Interactive Standalone METAR & TAF Decoder Card -->
+    <div
+      class="glass-island-strong rounded-2xl p-4 sm:p-7 space-y-4 sm:space-y-5"
+      style="background: var(--surface-glass); border-color: var(--border-glass);"
+      data-track-sec="metar_decoder_tool"
+    >
+      <!-- Input Row -->
+      <form id="metar-form" class="space-y-2">
+        <label for="metar-input" class="block font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider" style="color: var(--ink-secondary);">
+          Raw FAA METAR, SPECI, or TAF String (US ICAO Format)
+        </label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="metar-input"
+            name="metar_input"
+            type="text"
+            value={initialRaw}
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="e.g. TAF KDEN 141720Z 1418/1524 17014KT P6SM SCT070 FM150200 34018G28KT 3SM -SHRA BKN015"
+            class="flex-1 rounded-xl px-3.5 py-2.5 sm:py-3 font-mono text-xs sm:text-sm border focus:outline-none"
+            style="background: var(--input-bg); border-color: var(--divider); color: var(--ink-primary);"
+          />
+          <button
+            id="metar-decode-btn"
+            type="submit"
+            class="ui-btn-primary rounded-xl px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold cursor-pointer shrink-0"
+          >
+            Decode Report
+          </button>
+        </div>
+      </form>
+
+      <!-- Compact 1-Row Horizontal Scrolling Strip of 8 Airport Presets (6 METAR + 2 TAF) -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1" aria-label="Exam-calibrated METAR and TAF airport presets">
+        {METAR_PRESETS.map((preset, idx) => (
+          <button
+            type="button"
+            data-metar-preset={preset.raw}
+            data-preset-idx={String(idx)}
+            title={preset.note}
+            class="glass-pill-btn spring-press shrink-0 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold cursor-pointer whitespace-nowrap"
+          >
+            {preset.label}
+          </button>
+        ))}
+        {TAF_PRESETS.map((preset, idx) => (
+          <button
+            type="button"
+            data-metar-preset={preset.raw}
+            data-taf-idx={String(idx)}
+            title={preset.note}
+            class="glass-pill-btn spring-press shrink-0 rounded-full px-3 py-1.5 font-mono text-[11px] font-bold cursor-pointer whitespace-nowrap"
+            style="background: var(--accent-soft); border-color: var(--accent); color: var(--accent);"
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
+      <!-- Live Go / No-Go Verdict Banner -->
+      <div
+        id="metar-verdict-box"
+        class="rounded-xl p-4 sm:p-5 border space-y-3"
+        style={initialDecoded.part107Legal
+          ? 'background: var(--ok-bg); border-color: var(--ok-border);'
+          : 'background: var(--err-bg); border-color: var(--err-border);'}
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                id="metar-cat-badge"
+                class="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold"
+                style="background: var(--accent); color: var(--accent-ink);"
+              >
+                {initialDecoded.flightCategory}
+              </span>
+              <span
+                id="metar-taf-warn-pill"
+                class="hidden rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider border"
+                style="background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-border);"
+              >
+                INITIAL LEGAL · LATER PERIOD NO-GO (SEE TIMELINE)
+              </span>
+              <span class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--ink-secondary);">
+                Part 107 Weather Decision
+              </span>
+            </div>
+            <div
+              id="metar-verdict-title"
+              class="text-lg sm:text-xl font-extrabold font-mono"
+              style={initialDecoded.part107Legal ? 'color: var(--ok-ink);' : 'color: var(--err-ink);'}
+            >
+              {initialDecoded.verdictTitle}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="metar-copy-btn"
+              type="button"
+              class="glass-pill-btn rounded-xl px-3.5 py-2 font-mono text-xs font-bold cursor-pointer"
+            >
+              Copy Decoded Summary
+            </button>
+            <a
+              id="metar-deck-link"
+              href={initialDeckHref}
+              class="ui-btn-primary rounded-xl px-3.5 py-2 font-mono text-xs font-bold"
+            >
+              Open in Flight Deck →
+            </a>
+          </div>
+        </div>
+
+        <!-- 3 Core Minima Pills -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="rounded-lg p-3 border" style="background: var(--surface-glass); border-color: var(--divider);">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color: var(--ink-secondary);">Visibility (Min 3 SM)</div>
+            <div id="metar-stat-vis" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--ink-primary);">
+              {initialDecoded.visibilityDisplay}
+            </div>
+          </div>
+          <div class="rounded-lg p-3 border" style="background: var(--surface-glass); border-color: var(--divider);">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color: var(--ink-secondary);">Max Legal Altitude (500 ft Below)</div>
+            <div id="metar-stat-alt" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--ink-primary);">
+              {initialDecoded.maxLegalDroneFtAgl} ft AGL
+            </div>
+          </div>
+          <div class="rounded-lg p-3 border" style="background: var(--surface-glass); border-color: var(--divider);">
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color: var(--ink-secondary);">Lowest Ceiling / Cloud Rule</div>
+            <div id="metar-stat-ceil" class="font-mono text-base font-extrabold mt-0.5" style="color: var(--ink-primary);">
+              {initialDecoded.lowestCeilingFt !== null ? `${initialDecoded.lowestCeilingFt.toLocaleString()} ft AGL` : 'No Ceiling (FEW/SCT)'}
+            </div>
+          </div>
+        </div>
+
+        <!-- Reason Bullets -->
+        <ul id="metar-reasons" class="space-y-1 text-xs sm:text-sm" style="color: var(--ink-primary);">
+          {initialDecoded.verdictReasons.map((reason) => (
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold" style="color: var(--accent);">•</span>
+              <span>{reason}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <!-- Chronological TAF Forecast Blocks (auto-shown when TAF is decoded) -->
+      <div id="metar-taf-wrap" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-mono text-xs font-bold uppercase tracking-wider" style="color: var(--accent);">
+            Chronological TAF Forecast Periods (FM · TEMPO · BECMG · PROB · WS)
+          </div>
+          <div id="metar-taf-meta" class="font-mono text-xs" style="color: var(--ink-secondary);"></div>
+        </div>
+        <div id="metar-taf-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Decoded Field-by-Field Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="rounded-xl p-3.5 border" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Station</div>
+          <div id="metar-f-station" class="font-mono text-sm font-extrabold mt-1" style="color: var(--ink-primary);">{initialDecoded.station}</div>
+        </div>
+        <div class="rounded-xl p-3.5 border" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Observation Time</div>
+          <div id="metar-f-time" class="font-mono text-xs sm:text-sm font-bold mt-1" style="color: var(--ink-primary);">{initialDecoded.timeZulu}</div>
+        </div>
+        <div class="rounded-xl p-3.5 border" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Wind &amp; Gusts</div>
+          <div id="metar-f-wind" class="font-mono text-xs sm:text-sm font-bold mt-1" style="color: var(--ink-primary);">
+            {initialDecoded.windDir} @ {initialDecoded.windSpeedKt} kt{initialDecoded.windGustKt ? ` (G${initialDecoded.windGustKt} kt)` : ''}
+          </div>
+        </div>
+        <div class="rounded-xl p-3.5 border" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Altimeter</div>
+          <div id="metar-f-alt" class="font-mono text-sm font-bold mt-1" style="color: var(--ink-primary);">
+            {initialDecoded.altimeterInHg !== null ? `${initialDecoded.altimeterInHg.toFixed(2)} inHg` : 'Not reported'}
+          </div>
+        </div>
+        <div class="rounded-xl p-3.5 border col-span-2" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Sky Layers (BKN/OVC/VV = Ceiling)</div>
+          <div id="metar-f-clouds" class="font-mono text-xs font-semibold mt-1 space-y-0.5" style="color: var(--ink-primary);">
+            {initialDecoded.clouds.length ? (
+              initialDecoded.clouds.map((c) => (
+                <div>{c.code}: {c.desc} at {c.altFtAgl.toLocaleString()} ft AGL</div>
+              ))
+            ) : (
+              <div>Clear / No cloud layers reported</div>
+            )}
+          </div>
+        </div>
+        <div class="rounded-xl p-3.5 border" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Temp / Dewpoint</div>
+          <div
+            id="metar-f-temp"
+            class="font-mono text-xs sm:text-sm font-bold mt-1"
+            style={isInitialSpreadTight ? 'color: var(--warn-ink);' : 'color: var(--ink-primary);'}
+          >
+            {initialDecoded.tempC !== null && initialDecoded.dewpointC !== null
+              ? `${initialDecoded.tempC}C / ${initialDecoded.dewpointC}C (Spread ${initialDecoded.spreadC}C)`
+              : 'Not reported'}
+          </div>
+        </div>
+        <div class="rounded-xl p-3.5 border" style="background: var(--glass-bg); border-color: var(--divider);">
+          <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Weather Codes</div>
+          <div id="metar-f-wx" class="font-mono text-xs font-semibold mt-1" style="color: var(--ink-primary);">
+            {initialDecoded.weatherPhenomena.length ? initialDecoded.weatherPhenomena.join(', ') : 'None reported'}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Worked METAR & TAF Syntax Breakdown Table -->
+    <section class="space-y-4" data-track-sec="metar_syntax_table">
+      <div class="space-y-1">
+        <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+          WORKED FAA SYNTAX REFERENCE
+        </div>
+        <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+          Every METAR &amp; TAF Block Tested on the 2026 Part 107 Exam
+        </h2>
+      </div>
+
+      <div class="glass-island-strong overflow-x-auto rounded-2xl" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b" style="border-color: var(--divider); color: var(--ink-primary);">
+              <th class="px-4 py-3 font-bold">Block</th>
+              <th class="px-4 py-3 font-bold">Sample Token</th>
+              <th class="px-4 py-3 font-bold">Plain-English Decoding</th>
+              <th class="px-4 py-3 font-bold">Part 107 Exam Rule</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color: var(--divider); color: var(--ink-secondary);">
+            {syntaxRows.map((row) => (
+              <tr>
+                <td class="px-4 py-3 font-bold whitespace-nowrap" style="color: var(--ink-primary);">{row.field}</td>
+                <td class="px-4 py-3 font-mono text-xs font-bold whitespace-nowrap" style="color: var(--accent);">{row.sample}</td>
+                <td class="px-4 py-3">{row.meaning}</td>
+                <td class="px-4 py-3 font-medium" style="color: var(--ink-primary);">{row.examRule}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Who Should Skip This Decoder -->
+    <section
+      class="glass-island-strong rounded-2xl p-5 sm:p-6 space-y-2"
+      style="background: var(--warn-bg); border: 1px solid var(--warn-border);"
+      data-track-sec="metar_who_should_skip"
+    >
+      <div class="font-mono text-xs font-bold uppercase tracking-wider" style="color: var(--warn-ink);">
+        Who Should Skip This Decoder
+      </div>
+      <p class="text-sm leading-relaxed" style="color: var(--ink-primary);">
+        Skip using this browser parser as your sole preflight weather briefing for live commercial operations: it decodes US Part 107 exam-style METAR and TAF strings locally without fetching live NOTAMs, TFRs, or official Leidos 1800wxbrief advisories. Always pull an official FAA weather briefing before launching a commercial aircraft.
+      </p>
+    </section>
+
+    <!-- Contextual Conversion Strip: Primary $29 Exam Pass + Secondary Video Course Partner -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4" data-track-sec="metar_partner_card">
+      <div
+        class="glass-island-strong rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+        style="background: var(--accent-soft); border: 1.5px solid var(--accent);"
+      >
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full" style="background: var(--accent); color: var(--accent-ink);">
+              2026 Full Exam Pass
+            </span>
+            <span class="font-mono text-xs font-bold" style="color: var(--ink-primary);">
+              {SITE.priceDisplay} one-time
+            </span>
+          </div>
+          <h3 class="text-base sm:text-lg font-extrabold" style="color: var(--ink-primary);">
+            Drill All 96 ACS Questions, 60-Q PSI Mocks &amp; 4-Page Cram PDF
+          </h3>
+          <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+            Unlock all 16 weather/TAF drills, 12 CT-8080-2H visual plates, unlimited 2-hour PSI mock exams, and a personalized 4-page Cram PDF with 14-day refund guarantee.
+          </p>
+        </div>
+        <a
+          href="/pricing/"
+          class="ui-btn-primary spring-press block text-center rounded-xl px-4 py-2.5 text-xs sm:text-sm font-extrabold"
+        >
+          Unlock {SITE.priceDisplay} 2026 Full Exam Pass →
+        </a>
+      </div>
+
+      {pilotInstitute && (
+        <div
+          class="glass-island-strong rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+          style="background: var(--surface-glass); border-color: var(--border-glass);"
+        >
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent);">
+                {pilotInstitute.badge}
+              </span>
+              <span class="font-mono text-[11px]" style="color: var(--ink-secondary);">
+                {pilotInstitute.priceHint}
+              </span>
+            </div>
+            <h3 class="text-base sm:text-lg font-extrabold" style="color: var(--ink-primary);">
+              Prefer Full Video Walkthroughs of METARs &amp; TAFs?
+            </h3>
+            <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+              {pilotInstitute.name}: {pilotInstitute.desc}
+            </p>
+            <p class="text-[11px]" style="color: var(--ink-muted);">
+              FTC Disclosure: Partner link. Chart107 may earn a referral commission at zero extra cost to you.
+            </p>
+          </div>
+          <a
+            href="/api/go?p=pilotinstitute&pos=metar_guide"
+            rel="sponsored nofollow noopener"
+            target="_blank"
+            class="glass-pill-btn spring-press block text-center rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold"
+          >
+            {pilotInstitute.ctaLabel}
+          </a>
+        </div>
+      )}
+    </section>
+
+    <!-- Next Action Strip -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" data-track-sec="metar_cross_links">
+      <a
+        href="/topics/aviation-weather-metar-taf/"
+        class="glass-island rounded-2xl p-5 block hover:opacity-95 transition"
+      >
+        <div class="font-mono text-[11px] font-bold uppercase" style="color: var(--accent);">Study Guide · 11%-16% Exam Weight</div>
+        <div class="text-base font-extrabold mt-1" style="color: var(--ink-primary);">Aviation Weather, METAR &amp; TAF Rules →</div>
+        <p class="text-xs mt-1" style="color: var(--ink-secondary);">Stable vs unstable air, thunderstorm lifecycle, and worked exam drills.</p>
+      </a>
+      <a
+        href="/pricing/"
+        class="glass-island rounded-2xl p-5 block hover:opacity-95 transition"
+      >
+        <div class="font-mono text-[11px] font-bold uppercase" style="color: var(--accent);">{SITE.priceDisplay} One-Time Exam Pass</div>
+        <div class="text-base font-extrabold mt-1" style="color: var(--ink-primary);">Download Sample Cram Sheet PDF &amp; 96-Q Bank →</div>
+        <p class="text-xs mt-1" style="color: var(--ink-secondary);">Unlock 60-Q timed PSI mocks, 12 CT-8080-2H visuals, and 4-page Cram PDF.</p>
+      </a>
+    </div>
+
+    <!-- FAQ -->
+    <section class="space-y-3" data-track-sec="metar_faq">
+      <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+        Part 107 METAR, TAF &amp; Weather FAQ
+      </h2>
+      <div class="space-y-2.5">
+        {faqs.map((faq) => (
+          <details class="glass-island rounded-xl p-5" open>
+            <summary class="cursor-pointer font-bold text-sm sm:text-base list-none flex items-center justify-between gap-2" style="color: var(--ink-primary);">
+              <span>{faq.q}</span>
+              <span class="font-mono text-xs" style="color: var(--accent);">+</span>
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </section>
+
+  <script>
+    import { decodeMetar, decodeTaf, isTafString } from '../data/part107';
+    import { safeCopyText, trackEvent, markLivePreviewOnce } from '@mf/core/client/checkout';
+
+    const form = document.getElementById('metar-form') as HTMLFormElement | null;
+    const input = document.getElementById('metar-input') as HTMLInputElement | null;
+    const verdictBox = document.getElementById('metar-verdict-box');
+    const verdictTitle = document.getElementById('metar-verdict-title');
+    const catBadge = document.getElementById('metar-cat-badge');
+    const tafWarnPill = document.getElementById('metar-taf-warn-pill');
+    const statVis = document.getElementById('metar-stat-vis');
+    const statAlt = document.getElementById('metar-stat-alt');
+    const statCeil = document.getElementById('metar-stat-ceil');
+    const reasonsEl = document.getElementById('metar-reasons');
+    const fStation = document.getElementById('metar-f-station');
+    const fTime = document.getElementById('metar-f-time');
+    const fWind = document.getElementById('metar-f-wind');
+    const fAlt = document.getElementById('metar-f-alt');
+    const fClouds = document.getElementById('metar-f-clouds');
+    const fTemp = document.getElementById('metar-f-temp');
+    const fWx = document.getElementById('metar-f-wx');
+    const tafWrap = document.getElementById('metar-taf-wrap');
+    const tafMeta = document.getElementById('metar-taf-meta');
+    const tafList = document.getElementById('metar-taf-list');
+    const copyBtn = document.getElementById('metar-copy-btn');
+    const deckLink = document.getElementById('metar-deck-link') as HTMLAnchorElement | null;
+
+    let latestSummary = '';
+
+    function renderDecoded(rawValue: string, triggerEvent = false) {
+      const clean = String(rawValue || '').trim();
+      if (!clean) {
+        if (catBadge) {
+          catBadge.textContent = 'IDLE';
+          catBadge.style.background = 'var(--glass-pill-active)';
+          catBadge.style.color = 'var(--ink-secondary)';
+        }
+        if (tafWarnPill) tafWarnPill.classList.add('hidden');
+        if (verdictTitle) {
+          verdictTitle.textContent = 'Paste or type a METAR, SPECI, or TAF string above (or tap a preset airport)';
+          verdictTitle.style.color = 'var(--ink-primary)';
+        }
+        if (verdictBox) {
+          verdictBox.style.background = 'var(--glass-bg)';
+          verdictBox.style.borderColor = 'var(--divider)';
+        }
+        if (statVis) statVis.textContent = '--';
+        if (statAlt) statAlt.textContent = '--';
+        if (statCeil) statCeil.textContent = '--';
+        if (reasonsEl) reasonsEl.textContent = '';
+        if (tafList) tafList.innerHTML = '';
+        if (tafWrap) tafWrap.classList.add('hidden');
+        if (fStation) fStation.textContent = '--';
+        if (fTime) fTime.textContent = '--';
+        if (fWind) fWind.textContent = '--';
+        if (fAlt) fAlt.textContent = '--';
+        if (fClouds) fClouds.textContent = '--';
+        if (fTemp) {
+          fTemp.textContent = '--';
+          fTemp.style.color = 'var(--ink-primary)';
+        }
+        if (fWx) fWx.textContent = '--';
+        if (deckLink) deckLink.setAttribute('href', '/?mode=metar');
+        latestSummary = '';
+        return;
+      }
+
+      const res = decodeMetar(clean);
+      const isNoGo = res.legalStatus === 'NO-GO';
+      const isCaution = res.legalStatus === 'CAUTION';
+
+      if (catBadge) {
+        catBadge.textContent = res.flightCategory;
+        catBadge.style.background = 'var(--accent)';
+        catBadge.style.color = 'var(--accent-ink)';
+      }
+      if (verdictTitle) {
+        verdictTitle.textContent = res.verdictTitle;
+        verdictTitle.style.color = isNoGo ? 'var(--err-ink)' : isCaution ? 'var(--warn-ink)' : 'var(--ok-ink)';
+      }
+      if (verdictBox) {
+        verdictBox.style.background = isNoGo ? 'var(--err-bg)' : isCaution ? 'var(--warn-bg)' : 'var(--ok-bg)';
+        verdictBox.style.borderColor = isNoGo ? 'var(--err-border)' : isCaution ? 'var(--warn-border)' : 'var(--ok-border)';
+      }
+
+      if (statVis) statVis.textContent = res.visibilityDisplay;
+      if (statAlt) statAlt.textContent = `${res.maxLegalDroneFtAgl} ft AGL`;
+      if (statCeil) {
+        statCeil.textContent =
+          res.lowestCeilingFt !== null
+            ? `${res.lowestCeilingFt.toLocaleString()} ft AGL`
+            : 'No Ceiling (FEW/SCT)';
+      }
+
+      if (reasonsEl) {
+        reasonsEl.textContent = '';
+        for (const r of res.verdictReasons) {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2';
+          const dot = document.createElement('span');
+          dot.className = 'font-mono font-bold';
+          dot.style.color = 'var(--accent)';
+          dot.textContent = '•';
+          const span = document.createElement('span');
+          span.textContent = r;
+          li.appendChild(dot);
+          li.appendChild(span);
+          reasonsEl.appendChild(li);
+        }
+      }
+
+      // Render chronological TAF periods if TAF detected
+      const tafLines: string[] = [];
+      if (tafWrap && tafList) {
+        if (isTafString(clean)) {
+          const taf = decodeTaf(clean);
+          const initialPeriod = taf.periods.find((p) => p.type === 'INITIAL') || taf.periods[0];
+          const hasLaterNoGo =
+            Boolean(initialPeriod && initialPeriod.legalStatus === 'GO') &&
+            taf.periods.some((p, idx) => idx > 0 && p.type !== 'INITIAL' && p.legalStatus === 'NO-GO');
+          if (tafWarnPill) tafWarnPill.classList.toggle('hidden', !hasLaterNoGo);
+          tafWrap.classList.remove('hidden');
+          if (tafMeta) {
+            tafMeta.textContent = `${taf.station}${taf.modifier ? ` ${taf.modifier}` : ''} · Issued ${taf.issueTimeZulu} · Valid ${taf.validWindow}`;
+          }
+          tafList.textContent = '';
+          for (const p of taf.periods) {
+            tafLines.push(`${p.timeLabel}: ${p.legalStatus} (Max ${p.maxLegalDroneFtAgl} ft AGL) - ${p.summary}`);
+            const card = document.createElement('div');
+            card.className = 'rounded-xl p-3.5 border space-y-1.5 text-xs';
+            card.style.background = 'var(--glass-bg)';
+            card.style.borderColor =
+              p.legalStatus === 'NO-GO'
+                ? 'var(--err-border)'
+                : p.legalStatus === 'CAUTION'
+                  ? 'var(--warn-border)'
+                  : 'var(--ok-border)';
+
+            const header = document.createElement('div');
+            header.className = 'flex items-center justify-between gap-2';
+            const lbl = document.createElement('span');
+            lbl.className = 'font-mono text-[11px] font-bold';
+            lbl.style.color = 'var(--ink-primary)';
+            lbl.textContent = p.timeLabel;
+
+            const badge = document.createElement('span');
+            badge.className = 'rounded-full px-2 py-0.5 font-mono text-[10px] font-bold shrink-0';
+            badge.style.background =
+              p.legalStatus === 'NO-GO'
+                ? 'var(--err-bg)'
+                : p.legalStatus === 'CAUTION'
+                  ? 'var(--warn-bg)'
+                  : 'var(--ok-bg)';
+            badge.style.color =
+              p.legalStatus === 'NO-GO'
+                ? 'var(--err-ink)'
+                : p.legalStatus === 'CAUTION'
+                  ? 'var(--warn-ink)'
+                  : 'var(--ok-ink)';
+            badge.textContent = `${p.legalStatus} · ${p.maxLegalDroneFtAgl} ft`;
+            header.appendChild(lbl);
+            header.appendChild(badge);
+
+            const codeEl = document.createElement('div');
+            codeEl.className = 'font-mono text-[11px] break-words';
+            codeEl.style.color = 'var(--accent)';
+            codeEl.textContent = p.rawBlock;
+
+            const infoEl = document.createElement('div');
+            infoEl.className = 'text-[11px] leading-relaxed';
+            infoEl.style.color = 'var(--ink-secondary)';
+            infoEl.textContent = `${p.flightCategory} | Vis ${p.visibilityDisplay} | Wind ${p.windDir} @ ${p.windSpeedKt} kt${p.windGustKt ? ` G${p.windGustKt}` : ''} | ${p.summary}`;
+
+            card.appendChild(header);
+            card.appendChild(codeEl);
+            card.appendChild(infoEl);
+
+            if (p.windShear) {
+              const ws = document.createElement('div');
+              ws.className = 'font-mono text-[10px] font-bold rounded-lg px-2 py-1';
+              ws.style.background = 'var(--warn-bg)';
+              ws.style.color = 'var(--warn-ink)';
+              ws.textContent = p.windShear;
+              card.appendChild(ws);
+            }
+            tafList.appendChild(card);
+          }
+        } else {
+          tafList.innerHTML = '';
+          tafWrap.classList.add('hidden');
+          if (tafWarnPill) tafWarnPill.classList.add('hidden');
+        }
+      }
+
+      if (fStation) fStation.textContent = `${res.reportType} ${res.station}`;
+      if (fTime) fTime.textContent = res.timeZulu;
+      if (fWind) {
+        fWind.textContent = `${res.windDir} @ ${res.windSpeedKt} kt${res.windGustKt ? ` (G${res.windGustKt} kt)` : ''}`;
+      }
+      if (fAlt) {
+        fAlt.textContent = res.altimeterInHg !== null ? `${res.altimeterInHg.toFixed(2)} inHg` : 'Not reported';
+      }
+      if (fClouds) {
+        fClouds.textContent = '';
+        if (res.clouds.length) {
+          for (const c of res.clouds) {
+            const row = document.createElement('div');
+            row.textContent = `${c.code}: ${c.desc} at ${c.altFtAgl.toLocaleString()} ft AGL`;
+            fClouds.appendChild(row);
+          }
+        } else {
+          const row = document.createElement('div');
+          row.textContent = 'Clear / No cloud layers reported';
+          fClouds.appendChild(row);
+        }
+      }
+      if (fTemp) {
+        fTemp.textContent =
+          res.tempC !== null && res.dewpointC !== null
+            ? `${res.tempC}C / ${res.dewpointC}C (Spread ${res.spreadC}C)`
+            : 'Not reported';
+        fTemp.style.color =
+          res.spreadC !== null && 2 >= res.spreadC
+            ? 'var(--warn-ink)'
+            : 'var(--ink-primary)';
+      }
+      if (fWx) {
+        fWx.textContent = res.weatherPhenomena.length ? res.weatherPhenomena.join(', ') : 'None reported';
+      }
+
+      if (deckLink) {
+        const params = new URLSearchParams();
+        params.set('mode', 'metar');
+        params.set('raw', res.raw);
+        deckLink.setAttribute('href', `/?${params.toString()}`);
+      }
+
+      latestSummary = [
+        `Chart107 ${res.reportType} Check (${res.station} · ${res.flightCategory})`,
+        `RAW: ${res.raw}`,
+        `VERDICT: ${res.verdictTitle}`,
+        `Visibility: ${res.visibilityDisplay} | Max Legal AGL: ${res.maxLegalDroneFtAgl} ft`,
+        ...res.verdictReasons,
+        ...tafLines,
+        'Source: https://chart107.com/metar/',
+      ].join('\n');
+
+      if (triggerEvent) {
+        markLivePreviewOnce(`metar:${res.station}`);
+        trackEvent('metar_decode', `${res.reportType}:${res.station}`);
+      }
+    }
+
+    const qsRaw = new URLSearchParams(location.search).get('raw');
+    if (qsRaw && input) {
+      input.value = qsRaw;
+      renderDecoded(qsRaw, false);
+    } else if (input) {
+      renderDecoded(input.value, false);
+    }
+
+    form?.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (input) renderDecoded(input.value, true);
+    });
+
+    input?.addEventListener('input', () => {
+      renderDecoded(input.value, false);
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-metar-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.dataset.metarPreset || '';
+        if (input && raw) {
+          input.value = raw;
+          renderDecoded(raw, true);
+        }
+      });
+    });
+
+    copyBtn?.addEventListener('click', async () => {
+      const ok = await safeCopyText(latestSummary);
+      if (ok && copyBtn) {
+        trackEvent('metar_copy', 'summary');
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = '✓ Copied Summary';
+        setTimeout(() => {
+          copyBtn.textContent = prev || 'Copy Decoded Summary';
+        }, 2200);
+      }
+    });
+  </script>
+</BaseLayout>

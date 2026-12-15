@@ -1,0 +1,3111 @@
+---
+import { SITE } from '../config/site';
+import {
+  AIRSPACE_CLASSES,
+  METAR_PRESETS,
+  TAF_PRESETS,
+  QUESTIONS,
+  TOPICS,
+  decodeMetar,
+  type TopicSlug,
+} from '../data/part107';
+import { CT8080_FIGURES } from '../lib/ct8080-figures';
+
+interface Props {
+  initialMode?: 'drill' | 'mock' | 'metar' | 'airspace';
+  initialTopic?: string;
+  initialMetar?: string;
+  initialAirspace?: string;
+}
+
+const {
+  initialMode = 'drill',
+  initialTopic = 'all',
+  initialMetar = METAR_PRESETS[0].raw,
+  initialAirspace = 'B',
+} = Astro.props;
+
+const validModes = new Set(['drill', 'mock', 'metar', 'airspace']);
+const startMode = validModes.has(initialMode) ? initialMode : 'drill';
+
+const validTopicSlugs = new Set(TOPICS.map((t) => t.slug));
+const startTopic = validTopicSlugs.has(initialTopic as TopicSlug) ? initialTopic : 'all';
+
+const startAirspaceCode = ['A', 'B', 'C', 'D', 'E', 'E-SFC', 'G'].includes(String(initialAirspace || '').toUpperCase())
+  ? String(initialAirspace).toUpperCase()
+  : 'B';
+
+const startMetarRaw = String(initialMetar || METAR_PRESETS[0].raw).trim() || METAR_PRESETS[0].raw;
+const initialDecoded = decodeMetar(startMetarRaw);
+
+const firstQuestion =
+  startTopic === 'all'
+    ? QUESTIONS[0]
+    : QUESTIONS.find((q) => q.topic === startTopic) || QUESTIONS[0];
+const firstFigure = firstQuestion.figureId ? CT8080_FIGURES[firstQuestion.figureId] : null;
+
+const topicNameMap: Record<string, string> = {};
+for (const t of TOPICS) {
+  topicNameMap[t.slug] = t.shortName;
+}
+
+const freeQuestionCount = QUESTIONS.filter((q) => q.tier === 'free').length;
+const proQuestionCount = QUESTIONS.length - freeQuestionCount;
+
+interface AirspaceDiagramItem {
+  code: 'A' | 'B' | 'C' | 'D' | 'E' | 'E-SFC' | 'G';
+  pillCode: 'A' | 'B' | 'C' | 'D' | 'E' | 'G';
+  name: string;
+  lineStyle: string;
+  color: string;
+  floor: string;
+  ceiling: string;
+  laanc: string;
+  laancRequired: boolean;
+  vfrMinima: string;
+  guideHref: string;
+  tips: string[];
+}
+
+const AIRSPACE_DIAGRAM_SPECS: Record<string, AirspaceDiagramItem> = {
+  A: {
+    code: 'A',
+    pillCode: 'A',
+    name: 'Class A Airspace (High-Altitude IFR)',
+    lineStyle: 'Not depicted on VFR Sectional Charts',
+    color: '#6366f1',
+    floor: '18,000 ft MSL (FL180)',
+    ceiling: '60,000 ft MSL (FL600)',
+    laanc: 'NO DRONE OPS (IFR Only)',
+    laancRequired: true,
+    vfrMinima: 'IFR flight plan and clearance only; Part 107 small UAS never enter Class A',
+    guideHref: '/airspace/',
+    tips: [
+      'Begins at 18,000 ft MSL (Flight Level 180) and extends up to FL600 nationwide.',
+      'All aircraft operate under Instrument Flight Rules (IFR) with ATC separation.',
+      'Know the floor (18,000 ft MSL) for FAA Part 107 altitude hierarchy questions.',
+    ],
+  },
+  B: {
+    code: 'B',
+    pillCode: 'B',
+    name: AIRSPACE_CLASSES[0].name,
+    lineStyle: AIRSPACE_CLASSES[0].chartLineStyle,
+    color: AIRSPACE_CLASSES[0].chartColor,
+    floor: AIRSPACE_CLASSES[0].typicalFloor,
+    ceiling: AIRSPACE_CLASSES[0].typicalCeiling,
+    laanc: 'LAANC / ATC REQUIRED (Surface Core)',
+    laancRequired: true,
+    vfrMinima: 'Part 107: >= 3 SM vis, 500 ft below & 2,000 ft horiz from clouds',
+    guideHref: '/airspace/class-b-airspace/',
+    tips: AIRSPACE_CLASSES[0].identificationTips,
+  },
+  C: {
+    code: 'C',
+    pillCode: 'C',
+    name: AIRSPACE_CLASSES[1].name,
+    lineStyle: AIRSPACE_CLASSES[1].chartLineStyle,
+    color: AIRSPACE_CLASSES[1].chartColor,
+    floor: AIRSPACE_CLASSES[1].typicalFloor,
+    ceiling: AIRSPACE_CLASSES[1].typicalCeiling,
+    laanc: 'LAANC / ATC REQUIRED (5 NM Core)',
+    laancRequired: true,
+    vfrMinima: 'Part 107: >= 3 SM vis, 500 ft below & 2,000 ft horiz from clouds',
+    guideHref: '/airspace/class-c-airspace/',
+    tips: AIRSPACE_CLASSES[1].identificationTips,
+  },
+  D: {
+    code: 'D',
+    pillCode: 'D',
+    name: AIRSPACE_CLASSES[2].name,
+    lineStyle: AIRSPACE_CLASSES[2].chartLineStyle,
+    color: AIRSPACE_CLASSES[2].chartColor,
+    floor: AIRSPACE_CLASSES[2].typicalFloor,
+    ceiling: AIRSPACE_CLASSES[2].typicalCeiling,
+    laanc: 'LAANC / ATC REQUIRED (Active Tower)',
+    laancRequired: true,
+    vfrMinima: 'Part 107: >= 3 SM vis, 500 ft below & 2,000 ft horiz from clouds',
+    guideHref: '/airspace/class-d-airspace/',
+    tips: AIRSPACE_CLASSES[2].identificationTips,
+  },
+  E: {
+    code: 'E',
+    pillCode: 'E',
+    name: 'Class E Transition Airspace (700 / 1,200 ft AGL)',
+    lineStyle: 'Faded Magenta Vignette (700 ft) / Faded Blue (1,200 ft)',
+    color: AIRSPACE_CLASSES[3].chartColor,
+    floor: '700 ft AGL (Faded Magenta) or 1,200 ft AGL',
+    ceiling: '17,999 ft MSL',
+    laanc: 'FADED 700 AGL = NO AUTH <400 FT (DASHED SFC = REQUIRED)',
+    laancRequired: false,
+    vfrMinima: 'Part 107: >= 3 SM vis, 500 ft below & 2,000 ft horiz from clouds',
+    guideHref: '/airspace/class-e-surface-airspace/',
+    tips: AIRSPACE_CLASSES[3].identificationTips,
+  },
+  'E-SFC': {
+    code: 'E-SFC',
+    pillCode: 'E',
+    name: 'Class E Surface Area (Dashed Magenta Ring)',
+    lineStyle: 'Dashed Magenta Circle / Extension to Surface',
+    color: '#c026d3',
+    floor: 'Surface (0 ft AGL)',
+    ceiling: '17,999 ft MSL',
+    laanc: 'LAANC / ATC REQUIRED (14 CFR §107.41 Surface E)',
+    laancRequired: true,
+    vfrMinima: 'Part 107: >= 3 SM vis, 500 ft below & 2,000 ft horiz from clouds',
+    guideHref: '/airspace/class-e-surface-airspace/',
+    tips: [
+      'Dashed magenta around a non-towered airport means Class E starts at the SURFACE.',
+      '14 CFR §107.41 strictly requires LAANC or FAA DroneZone authorization here even with no control tower.',
+      'Do NOT confuse dashed magenta (Surface = Auth Required) with faded magenta (700 ft AGL = Free Class G below).',
+    ],
+  },
+  G: {
+    code: 'G',
+    pillCode: 'G',
+    name: AIRSPACE_CLASSES[4].name,
+    lineStyle: AIRSPACE_CLASSES[4].chartLineStyle,
+    color: AIRSPACE_CLASSES[4].chartColor,
+    floor: AIRSPACE_CLASSES[4].typicalFloor,
+    ceiling: AIRSPACE_CLASSES[4].typicalCeiling,
+    laanc: 'NO ATC AUTH NEEDED (Uncontrolled)',
+    laancRequired: false,
+    vfrMinima: 'Part 107: >= 3 SM vis, 500 ft below & 2,000 ft horiz (all classes)',
+    guideHref: '/airspace/class-g-uncontrolled-airspace/',
+    tips: AIRSPACE_CLASSES[4].identificationTips,
+  },
+};
+
+const initialAirspaceSpec = AIRSPACE_DIAGRAM_SPECS[startAirspaceCode] || AIRSPACE_DIAGRAM_SPECS.B;
+
+const bootPayload = {
+  initialMode: startMode,
+  initialTopic: startTopic,
+  initialMetar: startMetarRaw,
+  initialAirspace: startAirspaceCode,
+  priceDisplay: SITE.priceDisplay,
+  priceUsd: SITE.priceUsd,
+  siteUrl: SITE.url,
+  topicNames: topicNameMap,
+  topics: TOPICS.map((t) => ({ slug: t.slug, shortName: t.shortName, weight: t.examWeight })),
+  questions: QUESTIONS,
+  metarPresets: METAR_PRESETS,
+  tafPresets: TAF_PRESETS,
+  airspaceSpecs: AIRSPACE_DIAGRAM_SPECS,
+};
+---
+
+<section
+  id="flight-deck"
+  data-track-sec="part107_flight_deck"
+  class="mx-auto max-w-6xl px-3 sm:px-5 pt-1 pb-4"
+  aria-label="Chart107 Interactive FAA Part 107 Flight Deck"
+>
+  <span id="exam-lab" class="block h-0 w-0 overflow-hidden" aria-hidden="true"></span>
+
+  <!-- Friend Challenge Banner (shown when ?challenge=XX is in URL) -->
+  <div
+    id="c107ChallengeBanner"
+    class="hidden mb-3 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"
+    style="background: var(--accent-soft); border: 1px solid var(--accent); color: var(--ink-primary);"
+  >
+    <span id="c107ChallengeText">Friend Challenge: Beat this score on the FAA Part 107 Mock!</span>
+    <button
+      type="button"
+      id="c107ChallengeStartBtn"
+      class="ui-btn-primary spring-press px-3 py-1 text-[11px] font-bold cursor-pointer"
+    >
+      Accept Mock Challenge
+    </button>
+  </div>
+
+  <!-- Compact Spatial Glass Status & Action Cockpit Strip -->
+  <div class="glass-island-strong rounded-2xl px-3 py-2.5 sm:px-4 mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span
+        id="c107ScorePill"
+        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono font-semibold"
+        style="background: var(--glass-pill-active); color: var(--ink-primary); border: 1px solid var(--glass-border);"
+      >
+        <span class="h-1.5 w-1.5 rounded-full" style="background: var(--accent);"></span>
+        <span id="c107ScoreText">Score: 0/0 (Pass 70%)</span>
+      </span>
+
+      <span
+        id="c107WeakPill"
+        class="hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+        style="background: var(--glass-bg); color: var(--ink-secondary); border: 1px solid var(--glass-border);"
+      >
+        Focus: <strong id="c107WeakText" style="color: var(--ink-primary);">All 6 ACS Domains</strong>
+      </span>
+
+      <span
+        id="c107TierBadge"
+        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+        style="background: var(--accent-soft); color: var(--accent);"
+      >
+        Free Lab ({freeQuestionCount}/{QUESTIONS.length} Qs)
+      </span>
+    </div>
+
+    <!-- Free Instant Actions + Pro Actions -->
+    <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+      <button
+        type="button"
+        id="c107BtnScoreCard"
+        class="glass-pill-btn spring-press rounded-full px-2.5 py-1.5 cursor-pointer"
+        title="Download free 16:9 PNG score or METAR card"
+      >
+        16:9 Card
+      </button>
+      <button
+        type="button"
+        id="c107BtnStudyPin"
+        class="glass-pill-btn spring-press hidden sm:inline-flex rounded-full px-2.5 py-1.5 cursor-pointer"
+        title="Download free 1000x1500 study card PNG"
+      >
+        9:15 Pin
+      </button>
+      <button
+        type="button"
+        id="c107BtnSamplePdf"
+        class="glass-pill-btn spring-press hidden md:inline-flex rounded-full px-2.5 py-1.5 cursor-pointer"
+        title="Download free 1-page Part 107 sample PDF"
+      >
+        Sample PDF
+      </button>
+      <button
+        type="button"
+        id="c107BtnEmbed"
+        class="glass-pill-btn spring-press rounded-full px-2.5 py-1.5 font-mono cursor-pointer"
+        title="Copy clean iframe embed snippet"
+      >
+        &lt;&gt; Embed
+      </button>
+      <button
+        type="button"
+        id="c107BtnShare"
+        class="glass-pill-btn spring-press rounded-full px-2.5 py-1.5 cursor-pointer"
+        title="Share current drill, mock score, METAR, or airspace view"
+      >
+        Share
+      </button>
+      <button
+        type="button"
+        id="c107BtnFullPdf"
+        class="ui-btn-primary spring-press px-3 py-1.5 font-bold cursor-pointer whitespace-nowrap"
+      >
+        4-Page Cram PDF ({SITE.priceDisplay})
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Synchronized Mode Switcher Pills (hidden on <640px mobile where bottom VisionOS Dock switches modes) -->
+  <div class="hidden sm:flex items-center justify-between gap-2 mb-3">
+    <div
+      class="glass-island rounded-full p-1 inline-flex items-center gap-1 overflow-x-auto max-w-full"
+      role="tablist"
+      aria-label="Flight Deck Tools"
+    >
+      <button
+        type="button"
+        role="tab"
+        data-lab-mode="drill"
+        aria-selected={startMode === 'drill' ? 'true' : 'false'}
+        class={`dock-tab-btn ${startMode === 'drill' ? 'is-active' : ''}`}
+      >
+        Exam Drill ({QUESTIONS.length} Qs)
+      </button>
+      <button
+        type="button"
+        role="tab"
+        data-lab-mode="mock"
+        aria-selected={startMode === 'mock' ? 'true' : 'false'}
+        class={`dock-tab-btn ${startMode === 'mock' ? 'is-active' : ''}`}
+      >
+        Timed Mock
+      </button>
+      <button
+        type="button"
+        role="tab"
+        data-lab-mode="metar"
+        aria-selected={startMode === 'metar' ? 'true' : 'false'}
+        class={`dock-tab-btn ${startMode === 'metar' ? 'is-active' : ''}`}
+      >
+        METAR / TAF
+      </button>
+      <button
+        type="button"
+        role="tab"
+        data-lab-mode="airspace"
+        aria-selected={startMode === 'airspace' ? 'true' : 'false'}
+        class={`dock-tab-btn ${startMode === 'airspace' ? 'is-active' : ''}`}
+      >
+        Airspace Chart
+      </button>
+    </div>
+
+    <button
+      type="button"
+      id="c107UnlockTrigger"
+      class="hidden md:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer glass-pill-btn"
+    >
+      Unlock {QUESTIONS.length}-Q Bank + 60-Q Mock ({SITE.priceDisplay})
+    </button>
+  </div>
+
+  <!-- Main Frosted Acrylic Workbench Stage (pb-28 on mobile guarantees Option A/B/C & Prev/Next never touch bottom dock) -->
+  <div class="glass-island-strong rounded-3xl p-4 pb-28 sm:p-6">
+    <!-- ==================== PANEL 1: EXAM DRILL ==================== -->
+    <div
+      id="panel-drill"
+      data-lab-panel="drill"
+      data-track-sec="exam_drill"
+      class={startMode === 'drill' ? 'space-y-3.5 sm:space-y-4' : 'hidden space-y-3.5 sm:space-y-4'}
+    >
+      <!-- Topic Filter Row -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--divider);">
+        <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0">
+          <label for="c107TopicSelect" class="text-xs font-semibold shrink-0" style="color: var(--ink-secondary);">
+            ACS Domain:
+          </label>
+          <select
+            id="c107TopicSelect"
+            name="drill_topic"
+            class="w-full sm:w-auto max-w-full min-w-0 rounded-full px-3 py-2 text-xs font-semibold outline-none cursor-pointer"
+            style="background: var(--input-bg); color: var(--ink-primary); border: 1px solid var(--glass-border-subtle);"
+          >
+            <option value="all" selected={startTopic === 'all'}>
+              All 6 Topics ({QUESTIONS.length} Qs · {freeQuestionCount} Free)
+            </option>
+            <option id="c107MissedOpt" value="missed">
+              Missed Questions (0)
+            </option>
+            {TOPICS.map((t) => {
+              const tCount = QUESTIONS.filter((q) => q.topic === t.slug).length;
+              return (
+                <option value={t.slug} selected={startTopic === t.slug}>
+                  {t.shortName} ({tCount} Qs · {t.examWeight})
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs font-mono" style="color: var(--ink-secondary);">
+          <span id="c107DrillCounter">Q 1 / {QUESTIONS.length}</span>
+          <span
+            id="c107DrillCfr"
+            class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            style="background: var(--accent-soft); color: var(--accent);"
+          >
+            {firstQuestion.cfrRef}
+          </span>
+          <span
+            id="c107DrillTier"
+            class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+            style="background: var(--ok-bg); color: var(--ok-ink);"
+          >
+            FREE
+          </span>
+        </div>
+      </div>
+
+      <!-- Optional CT-8080-2H Inline-SVG Visual Figure -->
+      <div
+        id="c107DrillFigureWrap"
+        class={firstFigure ? 'c107-figure-wrap rounded-2xl overflow-hidden border' : 'hidden c107-figure-wrap rounded-2xl overflow-hidden border'}
+        style="border-color: var(--glass-border-subtle); background: var(--input-bg);"
+      >
+        <div
+          id="c107DrillFigureCaption"
+          class="px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider border-b"
+          style="color: var(--accent); border-color: var(--divider);"
+        >
+          {firstFigure ? firstFigure.caption : ''}
+        </div>
+        <div id="c107DrillFigureSvg" class="p-2 max-w-lg mx-auto c107-figure-stage" set:html={firstFigure ? firstFigure.svg : ''} />
+      </div>
+
+      <!-- Optional METAR / TAF Sample Box -->
+      <div
+        id="c107DrillMetarWrap"
+        class={firstQuestion.metarSample ? 'rounded-2xl px-3.5 py-2.5 font-mono text-xs sm:text-sm overflow-x-auto' : 'hidden rounded-2xl px-3.5 py-2.5 font-mono text-xs sm:text-sm overflow-x-auto'}
+        style="background: var(--input-bg); border: 1px solid var(--glass-border-subtle); color: var(--accent);"
+      >
+        <span id="c107DrillMetarText">{firstQuestion.metarSample || ''}</span>
+      </div>
+
+      <!-- Question Stem -->
+      <h2
+        id="c107DrillQuestion"
+        class="font-display text-base sm:text-xl font-semibold leading-snug tracking-tight"
+        style="color: var(--ink-primary);"
+      >
+        {firstQuestion.question}
+      </h2>
+
+      <!-- Pro Lock Overlay Banner (shown only on Pro questions when locked) -->
+      <div
+        id="c107DrillProLock"
+        class="hidden rounded-2xl p-4 space-y-3"
+        style="background: var(--warn-bg); border: 1px solid var(--warn-border);"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--warn-ink);">
+              Pro Exam Question Locked ({proQuestionCount} Pro Qs + 9 CT-8080-2H Visuals)
+            </div>
+            <p class="text-xs mt-1 leading-relaxed" style="color: var(--ink-primary);">
+              Unlock all {QUESTIONS.length} 2026 ACS questions, unlimited 60-Q timed PSI mock exams, and the personalized 4-page Exam-Day Cram PDF ({SITE.priceDisplay} once).
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="c107DrillUnlockBtn"
+              class="ui-btn-primary spring-press px-4 py-2 text-xs font-bold cursor-pointer"
+            >
+              Unlock Pass ({SITE.priceDisplay})
+            </button>
+            <button
+              type="button"
+              id="c107DrillSkipFreeBtn"
+              class="glass-pill-btn spring-press rounded-full px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Next Free Q
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- A / B / C Answer Buttons -->
+      <div id="c107DrillOptions" class="grid grid-cols-1 gap-2.5">
+        {firstQuestion.options.map((opt, idx) => (
+          <button
+            type="button"
+            data-opt-idx={idx}
+            class="c107-opt-btn glass-pill-btn spring-press w-full text-left rounded-2xl px-4 py-3 flex items-start gap-3 cursor-pointer"
+          >
+            <span
+              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold"
+              style="background: var(--accent-soft); color: var(--accent);"
+            >
+              {idx === 0 ? 'A' : idx === 1 ? 'B' : 'C'}
+            </span>
+            <span class="text-xs sm:text-sm font-medium leading-snug" style="color: var(--ink-primary);">
+              {opt}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <!-- Instant Verdict & Citation Explanation -->
+      <div
+        id="c107DrillFeedback"
+        class="hidden rounded-2xl p-3.5 sm:p-4 text-xs sm:text-sm leading-relaxed space-y-1.5"
+      >
+        <div id="c107DrillVerdict" class="font-bold"></div>
+        <p id="c107DrillExplanation" style="color: var(--ink-primary);"></p>
+      </div>
+
+      <!-- Drill Controls Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mb-2">
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="c107DrillPrev"
+            class="glass-pill-btn spring-press rounded-full min-h-[40px] px-4 py-2 text-xs font-semibold cursor-pointer"
+          >
+            Prev
+          </button>
+          <button
+            type="button"
+            id="c107DrillNext"
+            class="ui-btn-primary spring-press min-h-[40px] px-4 py-2 text-xs font-bold cursor-pointer"
+          >
+            Next Question
+          </button>
+        </div>
+        <button
+          type="button"
+          id="c107DrillReset"
+          class="text-xs font-medium underline underline-offset-4 cursor-pointer opacity-75 hover:opacity-100 py-2"
+          style="color: var(--ink-secondary); background: transparent; border: none;"
+        >
+          Reset Drill Score
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== PANEL 2: TIMED MOCK (FREE 15-Q MINI-MOCK / PRO 60-Q PSI EXAM) ==================== -->
+    <div
+      id="panel-mock"
+      data-lab-panel="mock"
+      data-track-sec="timed_mock"
+      class={startMode === 'mock' ? 'space-y-4' : 'hidden space-y-4'}
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color: var(--divider);">
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            id="c107MockTimer"
+            class="rounded-full px-3 py-1 font-mono text-sm font-bold"
+            style="background: var(--glass-pill-active); color: var(--ink-primary); border: 1px solid var(--glass-border);"
+          >
+            00:30:00
+          </span>
+          <span id="c107MockSubtitle" class="text-xs font-semibold" style="color: var(--ink-secondary);">
+            Free 15-Q Mini-Mock · Unlock Full 60-Q PSI Exam ({SITE.priceDisplay})
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            id="c107MockStartPause"
+            class="glass-pill-btn spring-press rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            Start Timer
+          </button>
+          <button
+            type="button"
+            id="c107MockNewSet"
+            class="glass-pill-btn spring-press rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            New 15-Q Set
+          </button>
+          <button
+            type="button"
+            id="c107MockFinish"
+            class="ui-btn-primary spring-press px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+          >
+            Finish &amp; Grade
+          </button>
+        </div>
+      </div>
+
+      <!-- Free Mini-Mock Honest Upgrade Strip (hidden when unlocked) -->
+      <div
+        id="c107MockFreeBanner"
+        class="rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+        style="background: var(--accent-soft); border: 1px solid var(--glass-border);"
+      >
+        <span style="color: var(--ink-primary);">
+          <strong>Free 15-Q Mini-Mock</strong> (ACS-weighted sample from 24 free Qs). Upgrade once for the real <strong>60-Question 2-Hour PSI Exam</strong> from our 96-Q bank.
+        </span>
+        <button
+          type="button"
+          id="c107MockUnlockBtn"
+          class="ui-btn-primary spring-press px-3 py-1 text-[11px] font-bold cursor-pointer shrink-0"
+        >
+          Unlock Full 60-Q Exam ({SITE.priceDisplay})
+        </button>
+      </div>
+
+      <!-- Navigator Dots -->
+      <div id="c107MockDots" class="flex flex-wrap items-center gap-1.5" aria-label="Mock exam question navigator"></div>
+
+      <!-- Active Mock Question View -->
+      <div id="c107MockQuestionWrap" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono" style="color: var(--ink-secondary);">
+          <div class="flex items-center gap-2">
+            <span id="c107MockCounter">Question 1 of 15</span>
+            <button
+              type="button"
+              id="c107MockFlagBtn"
+              class="glass-pill-btn spring-press rounded-full px-2.5 py-0.5 text-[11px] font-sans font-semibold cursor-pointer"
+            >
+              Flag for Review
+            </button>
+          </div>
+          <span id="c107MockDomain" class="font-sans font-semibold" style="color: var(--accent);"></span>
+        </div>
+
+        <!-- Optional CT-8080-2H Figure inside Mock -->
+        <div
+          id="c107MockFigureWrap"
+          class="hidden c107-figure-wrap rounded-2xl overflow-hidden border"
+          style="border-color: var(--glass-border-subtle); background: var(--input-bg);"
+        >
+          <div
+            id="c107MockFigureCaption"
+            class="px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider border-b"
+            style="color: var(--accent); border-color: var(--divider);"
+          ></div>
+          <div id="c107MockFigureSvg" class="p-2 max-w-lg mx-auto c107-figure-stage"></div>
+        </div>
+
+        <div
+          id="c107MockMetar"
+          class="hidden rounded-2xl px-3.5 py-2 font-mono text-xs overflow-x-auto"
+          style="background: var(--input-bg); border: 1px solid var(--glass-border-subtle); color: var(--accent);"
+        ></div>
+        <h3 id="c107MockStem" class="font-display text-base sm:text-lg font-semibold leading-snug" style="color: var(--ink-primary);"></h3>
+        <div id="c107MockOptions" class="grid grid-cols-1 gap-2"></div>
+        <div class="flex items-center justify-between pt-2 mb-2">
+          <button type="button" id="c107MockPrev" class="glass-pill-btn rounded-full min-h-[40px] px-4 py-2 text-xs font-semibold cursor-pointer">
+            Prev
+          </button>
+          <span id="c107MockAnsweredCount" class="text-xs font-mono" style="color: var(--ink-secondary);">0 / 15 answered</span>
+          <button type="button" id="c107MockNext" class="glass-pill-btn rounded-full min-h-[40px] px-4 py-2 text-xs font-semibold cursor-pointer">
+            Next
+          </button>
+        </div>
+      </div>
+
+      <!-- Instant Mock Score Breakdown (shown after Finish & Grade) -->
+      <div id="c107MockResult" class="hidden space-y-4">
+        <div class="rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3" id="c107MockResultBanner">
+          <div>
+            <div id="c107MockPassTitle" class="font-display text-xl font-bold"></div>
+            <div id="c107MockPassSub" class="text-xs mt-0.5" style="color: var(--ink-secondary);"></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="c107MockChallengeCopyBtn" class="ui-btn-primary spring-press px-4 py-2 text-xs font-bold cursor-pointer">
+              Copy Score &amp; Challenge a Pilot
+            </button>
+            <button type="button" id="c107MockDrillWeakBtn" class="glass-pill-btn spring-press rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer">
+              Drill Weakest Domain
+            </button>
+            <button type="button" id="c107MockScoreCardBtn" class="glass-pill-btn spring-press rounded-full px-3.5 py-2 text-xs font-semibold cursor-pointer">
+              Save 16:9 Score PNG
+            </button>
+            <button type="button" id="c107MockExportPdfBtn" class="glass-pill-btn spring-press rounded-full px-3.5 py-2 text-xs font-bold cursor-pointer">
+              Export 4-Page Cram PDF
+            </button>
+          </div>
+        </div>
+        <div id="c107MockDomainGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        <div id="c107MockMissedWrap" class="hidden space-y-2">
+          <div class="text-xs font-mono font-bold uppercase tracking-wider" style="color: var(--err-ink);">
+            Missed Questions Review
+          </div>
+          <div id="c107MockMissedList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PANEL 3: LIVE METAR & TAF DECODER ==================== -->
+    <div
+      id="panel-metar"
+      data-lab-panel="metar"
+      data-track-sec="metar_decoder"
+      class={startMode === 'metar' ? 'space-y-4' : 'hidden space-y-4'}
+    >
+      <form id="c107MetarForm" class="flex flex-col sm:flex-row gap-2">
+        <label for="c107MetarInput" class="sr-only">Raw FAA METAR or TAF weather string</label>
+        <input
+          id="c107MetarInput"
+          name="metar_raw"
+          type="text"
+          value={startMetarRaw}
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Paste raw METAR or TAF (e.g. TAF KDEN 141720Z 1418/1524 ... or KLAX ... M1/4SM)"
+          class="flex-1 rounded-2xl px-3.5 py-2.5 font-mono text-xs sm:text-sm outline-none"
+          style="background: var(--input-bg); color: var(--ink-primary); border: 1px solid var(--glass-border-subtle);"
+        />
+        <button
+          type="submit"
+          class="ui-btn-primary spring-press px-5 py-2.5 text-xs font-bold cursor-pointer shrink-0"
+        >
+          Decode METAR / TAF
+        </button>
+      </form>
+
+      <!-- 6 METAR Presets + 2 TAF Presets -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] font-semibold mr-1" style="color: var(--ink-muted);">METAR:</span>
+        {METAR_PRESETS.map((p, idx) => (
+          <button
+            type="button"
+            data-metar-preset={idx}
+            class="glass-pill-btn spring-press rounded-full px-2.5 py-1 text-[11px] font-mono font-semibold cursor-pointer"
+          >
+            {p.label.split(' ')[0]}
+          </button>
+        ))}
+        <span class="text-[11px] font-semibold ml-1 mr-1" style="color: var(--accent);">TAF:</span>
+        {TAF_PRESETS.map((t, idx) => (
+          <button
+            type="button"
+            data-taf-preset={idx}
+            class="glass-pill-btn spring-press rounded-full px-2.5 py-1 text-[11px] font-mono font-bold cursor-pointer"
+            style="border-color: var(--accent); color: var(--accent);"
+          >
+            {t.label.split('·')[0].trim()}
+          </button>
+        ))}
+      </div>
+
+      <!-- Legal Go/No-Go + Flight Category Banner -->
+      <div
+        id="c107MetarBanner"
+        class="rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2"
+        style={
+          initialDecoded.part107Legal
+            ? 'background: var(--ok-bg); border: 1px solid var(--ok-border);'
+            : 'background: var(--err-bg); border: 1px solid var(--err-border);'
+        }
+      >
+        <div class="space-y-0.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span
+              id="c107MetarCatBadge"
+              class="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold"
+              style="background: var(--glass-pill-active); color: var(--ink-primary);"
+            >
+              {initialDecoded.flightCategory}
+            </span>
+            <span
+              id="c107TafWarnPill"
+              class="hidden rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider"
+              style="background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-border);"
+            >
+              INITIAL LEGAL · LATER PERIOD NO-GO (SEE TIMELINE)
+            </span>
+            <span
+              id="c107MetarVerdictTitle"
+              class="font-display text-sm sm:text-base font-bold"
+              style={initialDecoded.part107Legal ? 'color: var(--ok-ink);' : 'color: var(--err-ink);'}
+            >
+              {initialDecoded.verdictTitle}
+            </span>
+          </div>
+          <div id="c107MetarStationLine" class="text-xs font-mono" style="color: var(--ink-secondary);">
+            {initialDecoded.station} | {initialDecoded.timeZulu}
+          </div>
+        </div>
+
+        <div class="text-right">
+          <div class="text-[10px] uppercase tracking-wider font-semibold" style="color: var(--ink-muted);">
+            Max Legal Drone Alt
+          </div>
+          <div id="c107MetarMaxAlt" class="font-display text-lg font-bold" style="color: var(--ink-primary);">
+            {initialDecoded.maxLegalDroneFtAgl} ft AGL
+          </div>
+        </div>
+      </div>
+
+      <!-- Chronological TAF Forecast Periods (shown automatically when a TAF is decoded) -->
+      <div id="c107TafPeriodsWrap" class="hidden space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            Chronological TAF Forecast Periods (FM / TEMPO / BECMG / PROB / WS)
+          </span>
+          <span id="c107TafValidMeta" class="font-mono text-[11px]" style="color: var(--ink-muted);"></span>
+        </div>
+        <div id="c107TafPeriodsList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <!-- 6 Telemetry Glass Tiles -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="rounded-2xl p-3" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Wind / Gusts</div>
+          <div id="c107MetarWind" class="font-mono font-bold mt-1 text-sm" style="color: var(--ink-primary);">
+            {initialDecoded.windDir} @ {initialDecoded.windSpeedKt} kt{initialDecoded.windGustKt ? ` G${initialDecoded.windGustKt}` : ''}
+          </div>
+        </div>
+        <div class="rounded-2xl p-3" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Visibility (Min 3 SM)</div>
+          <div id="c107MetarVis" class="font-mono font-bold mt-1 text-sm" style="color: var(--ink-primary);">
+            {initialDecoded.visibilityDisplay}
+          </div>
+        </div>
+        <div class="rounded-2xl p-3" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Lowest Ceiling</div>
+          <div id="c107MetarCeil" class="font-mono font-bold mt-1 text-sm" style="color: var(--ink-primary);">
+            {initialDecoded.lowestCeilingFt !== null ? `${initialDecoded.lowestCeilingFt.toLocaleString()} ft AGL` : 'None (Clear/SCT)'}
+          </div>
+        </div>
+        <div class="rounded-2xl p-3" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Temp / Dewpoint</div>
+          <div id="c107MetarTemp" class="font-mono font-bold mt-1 text-sm" style="color: var(--ink-primary);">
+            {initialDecoded.tempC !== null ? `${initialDecoded.tempC}C / ${initialDecoded.dewpointC}C (Spread ${initialDecoded.spreadC}C)` : 'Not reported'}
+          </div>
+        </div>
+        <div class="rounded-2xl p-3" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Altimeter</div>
+          <div id="c107MetarAlt" class="font-mono font-bold mt-1 text-sm" style="color: var(--ink-primary);">
+            {initialDecoded.altimeterInHg !== null ? `${initialDecoded.altimeterInHg.toFixed(2)} inHg` : '29.92 inHg'}
+          </div>
+        </div>
+        <div class="rounded-2xl p-3" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Sky &amp; Weather</div>
+          <div id="c107MetarSky" class="font-mono font-semibold mt-1 text-[11px] leading-snug" style="color: var(--ink-primary);">
+            {initialDecoded.clouds.map((c) => c.code).join(' ') || 'SKC / CLR'}
+          </div>
+        </div>
+      </div>
+
+      <!-- Decoded Part 107 Legal Breakdown -->
+      <ul id="c107MetarReasons" class="space-y-1 text-xs leading-relaxed pl-4 list-disc" style="color: var(--ink-secondary);">
+        {initialDecoded.verdictReasons.map((r) => (
+          <li>{r}</li>
+        ))}
+      </ul>
+    </div>
+
+    <!-- ==================== PANEL 4: INTERACTIVE AIRSPACE CHART ==================== -->
+    <div
+      id="panel-airspace"
+      data-lab-panel="airspace"
+      data-track-sec="airspace_chart"
+      class={startMode === 'airspace' ? 'space-y-4' : 'hidden space-y-4'}
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Select Airspace Class">
+          {(['A', 'B', 'C', 'D', 'E', 'E-SFC', 'G'] as const).map((code) => (
+            <button
+              type="button"
+              data-airspace-pick={code}
+              class={`glass-pill-btn spring-press rounded-full px-3 py-1 text-xs font-mono font-bold cursor-pointer ${
+                startAirspaceCode === code ? 'is-active' : ''
+              }`}
+            >
+              {code === 'E-SFC' ? 'E (SFC)' : `Class ${code}`}
+            </button>
+          ))}
+        </div>
+        <span class="text-[11px] font-medium" style="color: var(--ink-muted);">
+          Tap any airspace layer (including E SFC dashed) below
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Interactive SVG FAA Cross-Section Diagram (Strict Z-Order: E-sfc rendered AFTER G!) -->
+        <div
+          class="lg:col-span-7 rounded-2xl p-3 overflow-hidden"
+          style="background: var(--input-bg); border: 1px solid var(--glass-border-subtle);"
+        >
+          <svg
+            id="c107AirspaceSvg"
+            viewBox="0 0 640 310"
+            class="w-full h-auto select-none"
+            role="img"
+            aria-label="Interactive FAA National Airspace System Cross-Section Diagram showing Classes A, B, C, D, E transition, E surface, and G"
+          >
+            <!-- Sky Grid -->
+            <line x1="12" y1="62" x2="628" y2="62" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="4 4" />
+            <line x1="12" y1="122" x2="628" y2="122" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="3 4" />
+            <line x1="12" y1="212" x2="628" y2="212" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3 4" />
+            <line x1="12" y1="274" x2="628" y2="274" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
+
+            <!-- Class A: FL180 to FL600 -->
+            <g class="c107-air-layer cursor-pointer" data-airspace-svg="A" tabindex="0" role="button" aria-label="Inspect Class A Airspace">
+              <rect x="14" y="10" width="612" height="52" rx="8" fill="#6366f1" fill-opacity="0.20" stroke="#6366f1" stroke-width="1.8" />
+              <text x="26" y="34" fill="currentColor" font-size="13" font-weight="700" font-family="Outfit, sans-serif">CLASS A (FL180 to FL600)</text>
+              <text x="26" y="51" fill="currentColor" fill-opacity="0.72" font-size="10.5" font-family="JetBrains Mono, monospace">18,000 ft MSL+ | IFR Only | No Part 107</text>
+            </g>
+
+            <!-- Class E Transition Background ONLY (700/1200 ft AGL up to 17,999 ft MSL) -->
+            <g class="c107-air-layer cursor-pointer" data-airspace-svg="E" tabindex="0" role="button" aria-label="Inspect Class E Transition Airspace (700 ft AGL)">
+              <rect x="14" y="66" width="612" height="146" rx="6" fill="#a21caf" fill-opacity="0.10" stroke="#a21caf" stroke-width="1.5" stroke-dasharray="6 4" />
+              <text x="530" y="106" fill="currentColor" font-size="12" font-weight="700" font-family="Outfit, sans-serif">CLASS E (700)</text>
+              <text x="530" y="122" fill="currentColor" fill-opacity="0.72" font-size="9.5" font-family="JetBrains Mono, monospace">Faded = 700 AGL</text>
+            </g>
+
+            <!-- Class G Uncontrolled Surface Band (rendered BEFORE B, C, D, and E-sfc so surface classes sit cleanly on top!) -->
+            <g class="c107-air-layer cursor-pointer" data-airspace-svg="G" tabindex="0" role="button" aria-label="Inspect Class G Uncontrolled Airspace">
+              <rect x="14" y="212" width="612" height="62" fill="#059669" fill-opacity="0.16" stroke="#059669" stroke-width="1.4" />
+              <text x="578" y="244" text-anchor="middle" fill="currentColor" font-size="12.5" font-weight="700" font-family="Outfit, sans-serif">CLASS G</text>
+              <text x="578" y="260" text-anchor="middle" fill="currentColor" fill-opacity="0.78" font-size="9.5" font-family="JetBrains Mono, monospace">Free &lt;400ft</text>
+            </g>
+
+            <!-- Class B Upside-Down Wedding Cake (Solid Blue) -->
+            <g class="c107-air-layer cursor-pointer" data-airspace-svg="B" tabindex="0" role="button" aria-label="Inspect Class B Airspace">
+              <polygon
+                points="28,116 196,116 196,158 164,158 164,202 140,202 140,274 84,274 84,202 60,202 60,158 28,158"
+                fill="#1d4ed8"
+                fill-opacity="0.28"
+                stroke="#1d4ed8"
+                stroke-width="2.5"
+              />
+              <text x="112" y="142" text-anchor="middle" fill="currentColor" font-size="13" font-weight="700" font-family="Outfit, sans-serif">CLASS B</text>
+              <text x="112" y="176" text-anchor="middle" fill="currentColor" font-size="9.5" font-family="JetBrains Mono, monospace">10,000 MSL</text>
+              <text x="112" y="246" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace">SFC CORE</text>
+            </g>
+
+            <!-- Class C Two-Tier Shelf (Solid Magenta) -->
+            <g class="c107-air-layer cursor-pointer" data-airspace-svg="C" tabindex="0" role="button" aria-label="Inspect Class C Airspace">
+              <polygon
+                points="222,162 346,162 346,214 316,214 316,274 252,274 252,214 222,214"
+                fill="#be185d"
+                fill-opacity="0.26"
+                stroke="#be185d"
+                stroke-width="2.4"
+              />
+              <text x="284" y="190" text-anchor="middle" fill="currentColor" font-size="12.5" font-weight="700" font-family="Outfit, sans-serif">CLASS C</text>
+              <text x="284" y="246" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="700" font-family="JetBrains Mono, monospace">5 NM SFC</text>
+            </g>
+
+            <!-- Class D Cylinder (Dashed Blue) -->
+            <g class="c107-air-layer cursor-pointer" data-airspace-svg="D" tabindex="0" role="button" aria-label="Inspect Class D Airspace">
+              <rect
+                x="366"
+                y="194"
+                width="68"
+                height="80"
+                rx="4"
+                fill="#0284c7"
+                fill-opacity="0.28"
+                stroke="#0284c7"
+                stroke-width="2.3"
+                stroke-dasharray="6 4"
+              />
+              <text x="400" y="228" text-anchor="middle" fill="currentColor" font-size="12.5" font-weight="700" font-family="Outfit, sans-serif">CLASS D</text>
+              <text x="400" y="246" text-anchor="middle" fill="currentColor" font-size="9.5" font-family="JetBrains Mono, monospace">[25] MSL</text>
+            </g>
+
+            <!-- Class E Surface Area (Dashed Magenta to Surface, rendered AFTER G for exact hit-testing) -->
+            <g class="c107-air-layer cursor-pointer" data-airspace-svg="E-sfc" tabindex="0" role="button" aria-label="Inspect Class E Surface Area (Dashed Magenta - LAANC Required)">
+              <rect
+                x="448"
+                y="182"
+                width="76"
+                height="92"
+                rx="4"
+                fill="#c026d3"
+                fill-opacity="0.30"
+                stroke="#c026d3"
+                stroke-width="2.4"
+                stroke-dasharray="6 4"
+              />
+              <text x="486" y="226" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="700" font-family="Outfit, sans-serif">E (SFC)</text>
+              <text x="486" y="243" text-anchor="middle" fill="currentColor" fill-opacity="0.88" font-size="9" font-weight="700" font-family="JetBrains Mono, monospace">Dashed</text>
+              <text x="486" y="257" text-anchor="middle" fill="currentColor" fill-opacity="0.78" font-size="8.5" font-family="JetBrains Mono, monospace">LAANC Req</text>
+            </g>
+
+            <!-- Ground Baseline Labels -->
+            <text x="112" y="293" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="10" font-family="JetBrains Mono, monospace">Major Hub</text>
+            <text x="284" y="293" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="10" font-family="JetBrains Mono, monospace">Mid Hub</text>
+            <text x="400" y="293" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="10" font-family="JetBrains Mono, monospace">Towered</text>
+            <text x="486" y="293" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="10" font-family="JetBrains Mono, monospace">Inst. Field</text>
+            <text x="578" y="293" text-anchor="middle" fill="currentColor" fill-opacity="0.72" font-size="10" font-family="JetBrains Mono, monospace">Open G</text>
+          </svg>
+        </div>
+
+        <!-- Airspace Detail Inspector -->
+        <div class="lg:col-span-5 rounded-2xl p-4 space-y-3" style="background: var(--glass-bg); border: 1px solid var(--glass-border);">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span
+                  id="c107AirSwatch"
+                  class="inline-block h-3 w-3 rounded-full"
+                  style={`background: ${initialAirspaceSpec.color};`}
+                ></span>
+                <span id="c107AirSymbol" class="text-[11px] font-mono font-semibold" style="color: var(--ink-muted);">
+                  {initialAirspaceSpec.lineStyle}
+                </span>
+              </div>
+              <h3 id="c107AirTitle" class="font-display text-base sm:text-lg font-bold mt-1" style="color: var(--ink-primary);">
+                {initialAirspaceSpec.name}
+              </h3>
+            </div>
+          </div>
+
+          <div
+            id="c107AirLaancBadge"
+            class="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold"
+            style={
+              initialAirspaceSpec.laancRequired
+                ? 'background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-border);'
+                : 'background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-border);'
+            }
+          >
+            {initialAirspaceSpec.laanc}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-xl p-2.5" style="background: var(--input-bg); border: 1px solid var(--glass-border-subtle);">
+              <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Floor</div>
+              <div id="c107AirFloor" class="font-semibold mt-0.5" style="color: var(--ink-primary);">{initialAirspaceSpec.floor}</div>
+            </div>
+            <div class="rounded-xl p-2.5" style="background: var(--input-bg); border: 1px solid var(--glass-border-subtle);">
+              <div class="text-[10px] uppercase font-semibold" style="color: var(--ink-muted);">Ceiling</div>
+              <div id="c107AirCeiling" class="font-semibold mt-0.5" style="color: var(--ink-primary);">{initialAirspaceSpec.ceiling}</div>
+            </div>
+          </div>
+
+          <div class="text-xs rounded-xl p-2.5" style="background: var(--input-bg); border: 1px solid var(--glass-border-subtle); color: var(--ink-secondary);">
+            <strong style="color: var(--ink-primary);">VFR &amp; Cloud Minima: </strong>
+            <span id="c107AirVfr">{initialAirspaceSpec.vfrMinima}</span>
+          </div>
+
+          <ul id="c107AirTips" class="space-y-1.5 text-xs leading-relaxed pl-4 list-disc" style="color: var(--ink-secondary);">
+            {initialAirspaceSpec.tips.map((tip) => (
+              <li>{tip}</li>
+            ))}
+          </ul>
+
+          <a
+            id="c107AirGuideLink"
+            href={initialAirspaceSpec.guideHref}
+            class="inline-flex items-center gap-1 text-xs font-bold hover:underline underline-offset-4"
+            style="color: var(--accent);"
+          >
+            Read full Class {initialAirspaceSpec.pillCode} chart breakdown
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VisionOS Floating Bottom Dock -->
+  <div class="vision-dock-wrap fixed bottom-3 left-1/2 -translate-x-1/2 z-40 px-2 max-w-full">
+    <nav class="vision-dock px-2 py-1.5 inline-flex items-center gap-1" aria-label="VisionOS Flight Deck Dock">
+      <button type="button" data-lab-mode="drill" class={`dock-tab-btn ${startMode === 'drill' ? 'is-active' : ''}`}>
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 11l3 3L22 4"></path>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+        </svg>
+        <span>Drill</span>
+      </button>
+      <button type="button" data-lab-mode="mock" class={`dock-tab-btn ${startMode === 'mock' ? 'is-active' : ''}`}>
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polyline points="12 7 12 12 15 15"></polyline>
+        </svg>
+        <span>Mock</span>
+      </button>
+      <button type="button" data-lab-mode="metar" class={`dock-tab-btn ${startMode === 'metar' ? 'is-active' : ''}`}>
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+        </svg>
+        <span>METAR</span>
+      </button>
+      <button type="button" data-lab-mode="airspace" class={`dock-tab-btn ${startMode === 'airspace' ? 'is-active' : ''}`}>
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="2" x2="12" y2="6"></line>
+        </svg>
+        <span>Airspace</span>
+      </button>
+      <span class="h-5 w-px mx-0.5" style="background: var(--divider);" aria-hidden="true"></span>
+      <button
+        type="button"
+        id="c107DockPassBtn"
+        class="ui-btn-primary spring-press px-3 py-1.5 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+      >
+        Pass {SITE.priceDisplay}
+      </button>
+    </nav>
+  </div>
+
+  <!-- Action Feedback Micro-Toast -->
+  <div
+    id="c107StatusToast"
+    role="status"
+    aria-live="polite"
+    class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hud-glass rounded-full px-4 py-2 text-xs font-semibold"
+    style="color: var(--ink-primary);"
+  ></div>
+
+  <!-- Golden-3-Second Post-Free-Action Pro Toast -->
+  <div
+    id="c107ProToast"
+    class="hidden fixed bottom-20 right-3 sm:right-5 z-50 max-w-sm rounded-2xl p-3.5 hud-glass"
+    style="background: var(--modal-surface);"
+  >
+    <div class="flex items-start justify-between gap-2">
+      <div class="space-y-1">
+        <div class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+          2026 Exam Pass ({SITE.priceDisplay} One-Time)
+        </div>
+        <p id="c107ProToastMsg" class="text-xs leading-snug" style="color: var(--ink-primary);">
+          Unlock all {QUESTIONS.length} ACS questions, 60-Q timed PSI mock exams, and the personalized 4-page Cram PDF.
+        </p>
+        <div class="pt-1 flex items-center gap-2">
+          <button
+            type="button"
+            id="c107ProToastCta"
+            class="ui-btn-primary spring-press px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+          >
+            Unlock Exam Pass ({SITE.priceDisplay})
+          </button>
+          <button
+            type="button"
+            id="c107ProToastSample"
+            class="text-[11px] font-semibold underline underline-offset-2 cursor-pointer"
+            style="color: var(--ink-secondary); background: transparent; border: none;"
+          >
+            Free 1-Page PDF
+          </button>
+        </div>
+      </div>
+      <button
+        type="button"
+        id="c107ProToastClose"
+        aria-label="Dismiss upgrade suggestion"
+        class="rounded-full h-6 w-6 flex items-center justify-center text-xs font-bold cursor-pointer shrink-0"
+        style="color: var(--ink-muted); background: var(--glass-bg); border: 1px solid var(--glass-border);"
+      >
+        x
+      </button>
+    </div>
+  </div>
+
+  <!-- Parameter-Bound Pro Exam Pass Modal -->
+  <div
+    id="c107ProModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+    style="background: var(--modal-backdrop); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="c107ModalTitle"
+  >
+    <div
+      class="w-full max-w-lg rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92dvh] overflow-y-auto"
+      style="background: var(--modal-surface); border: 1px solid var(--glass-border); box-shadow: inset 0 1px 0 var(--glass-specular), 0 32px 64px -16px rgba(0,0,0,0.42);"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span
+            class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+            style="background: var(--accent-soft); color: var(--accent);"
+          >
+            One-Time {SITE.priceDisplay} | Zero Subscription
+          </span>
+          <h3 id="c107ModalTitle" class="font-display text-lg sm:text-xl font-bold mt-1.5 leading-snug" style="color: var(--ink-primary);">
+            Unlock Full 2026 Part 107 Exam Pass ({SITE.priceDisplay})
+          </h3>
+        </div>
+        <button
+          type="button"
+          id="c107ModalClose"
+          aria-label="Close modal"
+          class="rounded-full h-8 w-8 flex items-center justify-center text-sm font-bold cursor-pointer shrink-0"
+          style="background: var(--glass-bg); color: var(--ink-primary); border: 1px solid var(--glass-border);"
+        >
+          x
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+        Pass the $175 PSI UAG test on your first attempt without paying $200+ for long video subscriptions. Instant browser unlock with 14-day refund guarantee.
+      </p>
+
+      <ul class="space-y-2 text-xs sm:text-sm" style="color: var(--ink-primary);">
+        <li class="flex items-start gap-2">
+          <span style="color: var(--accent);" class="font-bold">1.</span>
+          <span><strong>96-Question 2026 ACS Bank + 12 CT-8080-2H Visuals:</strong> Unlocks all {proQuestionCount} Pro scenarios (sectional cutouts, MTRs, wind barbs, TAFs, Part 89 RID).</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span style="color: var(--accent);" class="font-bold">2.</span>
+          <span><strong>Unlimited 60-Question Timed PSI Mocks:</strong> Real 2-hour ACS-weighted exam sets with Flag-for-Review and 6-domain score grading.</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span style="color: var(--accent);" class="font-bold">3.</span>
+          <span><strong>Personalized 4-Page Exam-Day Cram PDF:</strong> 14 CFR limits, Class B-G/SUA matrix, METAR/TAF &amp; load-factor math, plus your missed-questions remediation sheet.</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span style="color: var(--accent);" class="font-bold">4.</span>
+          <span><strong>Instant Browser Unlock:</strong> Works offline in your browser across devices with your receipt email or unlock code.</span>
+        </li>
+      </ul>
+
+      <div class="space-y-2 pt-1">
+        <a
+          id="c107ModalCheckout"
+          href="https://chart107.com/pricing/"
+          data-fallback-checkout="https://chart107.com/pricing/"
+          class="ui-btn-primary spring-press w-full py-3 px-4 text-center text-sm font-bold block"
+        >
+          Unlock 2026 Part 107 Pass ({SITE.priceDisplay} Once)
+        </a>
+        <div id="c107CheckoutUnconf" class="hidden text-[11px] text-center" style="color: var(--warn-ink);">
+          Live checkout is syncing. Visit <a href="/pricing/" class="underline font-bold">/pricing/</a> or download the free 1-page sample PDF below.
+        </div>
+        <button
+          type="button"
+          id="c107ModalSamplePdf"
+          class="glass-pill-btn spring-press w-full rounded-full py-2 px-4 text-xs font-semibold cursor-pointer"
+        >
+          Download Free 1-Page Sample Cram PDF First
+        </button>
+      </div>
+
+      <!-- Inline Unlock Code Form -->
+      <div class="border-t pt-3 space-y-2" style="border-color: var(--divider);">
+        <label for="c107UnlockInput" class="block text-xs font-semibold" style="color: var(--ink-secondary);">
+          Already purchased? Enter your receipt email or unlock code:
+        </label>
+        <form id="c107UnlockForm" class="flex gap-2">
+          <input
+            id="c107UnlockInput"
+            name="unlock_code"
+            type="text"
+            placeholder="Receipt email or unlock code"
+            class="flex-1 rounded-xl px-3 py-2 text-xs outline-none"
+            style="background: var(--input-bg); color: var(--ink-primary); border: 1px solid var(--glass-border-subtle);"
+          />
+          <button
+            type="submit"
+            id="c107UnlockSubmit"
+            class="glass-pill-btn spring-press rounded-xl px-4 py-2 text-xs font-bold cursor-pointer"
+          >
+            Unlock
+          </button>
+        </form>
+        <div id="c107UnlockMsg" class="text-xs min-h-[16px]" style="color: var(--ink-secondary);"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="c107BootData" set:html={JSON.stringify(bootPayload).replace(/</g, '\\u003c')} />
+
+<script>
+  import {
+    consumeHashUnlockCode,
+    markLivePreviewOnce,
+    safeCopyText,
+    safeStorageGet,
+    safeStorageSet,
+    trackEvent,
+    verifyUnlockCode,
+    wireCheckoutLink,
+  } from '@mf/core/client/checkout';
+  import {
+    decodeMetar,
+    decodeTaf,
+    isTafString,
+    type MetarDecodeResult,
+    type Part107Question,
+    type VisualFigureId,
+  } from '../data/part107';
+  import { CT8080_FIGURES } from '../lib/ct8080-figures';
+  import {
+    downloadPart107CramPdf,
+    type CramPdfDomainScore,
+    type CramPdfMissedItem,
+  } from '../lib/cram-pdf';
+
+  interface BootPayload {
+    initialMode: 'drill' | 'mock' | 'metar' | 'airspace';
+    initialTopic: string;
+    initialMetar: string;
+    initialAirspace: string;
+    priceDisplay: string;
+    priceUsd: number;
+    siteUrl: string;
+    topicNames: Record<string, string>;
+    topics: { slug: string; shortName: string; weight: string }[];
+    questions: Part107Question[];
+    metarPresets: { label: string; raw: string; note: string }[];
+    tafPresets: { label: string; raw: string; note: string }[];
+    airspaceSpecs: Record<
+      string,
+      {
+        code: string;
+        pillCode: string;
+        name: string;
+        lineStyle: string;
+        color: string;
+        floor: string;
+        ceiling: string;
+        laanc: string;
+        laancRequired: boolean;
+        vfrMinima: string;
+        guideHref: string;
+        tips: string[];
+      }
+    >;
+  }
+
+  interface ScoreSummary {
+    source: 'mock' | 'drill';
+    correct: number;
+    total: number;
+    pct: number;
+    weakTopicSlug: string;
+    weakTopicName: string;
+    domainScores: CramPdfDomainScore[];
+    missedItems: CramPdfMissedItem[];
+  }
+
+  const bootEl = document.getElementById('c107BootData');
+  if (bootEl) {
+    const boot: BootPayload = JSON.parse(bootEl.textContent || '{}');
+
+    function shuffleArray<T>(arr: T[]): T[] {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+      }
+      return copy;
+    }
+
+    // Build ACS-weighted exam set: 60 unique questions for Pro, 15 unique free questions for Free Mini-Mock
+    function buildMockDeck(isUnlocked: boolean): Part107Question[] {
+      const weights: Record<string, number> = isUnlocked
+        ? {
+            'regulations-14-cfr-107': 13,
+            'airspace-sectional-charts': 13,
+            'aviation-weather-metar-taf': 10,
+            'loading-performance-cg': 7,
+            'airport-operations-radio': 10,
+            'night-operations-remote-id': 7,
+          }
+        : {
+            'regulations-14-cfr-107': 3,
+            'airspace-sectional-charts': 3,
+            'aviation-weather-metar-taf': 3,
+            'loading-performance-cg': 2,
+            'airport-operations-radio': 2,
+            'night-operations-remote-id': 2,
+          };
+
+      const pool = isUnlocked ? boot.questions : boot.questions.filter((q) => q.tier === 'free');
+      const selected: Part107Question[] = [];
+      const used = new Set<string>();
+
+      for (const topicSlug of Object.keys(weights)) {
+        const need = weights[topicSlug];
+        const candidates = shuffleArray(pool.filter((q) => q.topic === topicSlug));
+        for (const q of candidates.slice(0, need)) {
+          selected.push(q);
+          used.add(q.id);
+        }
+      }
+
+      const targetSize = isUnlocked ? 60 : 15;
+      if (selected.length < targetSize) {
+        const remainder = shuffleArray(pool.filter((q) => !used.has(q.id)));
+        for (const q of remainder) {
+          if (selected.length >= targetSize) break;
+          selected.push(q);
+        }
+      }
+      return shuffleArray(selected);
+    }
+
+    const initialUnlocked = safeStorageGet('local', '_unlocked') === '1';
+    const PROGRESS_KEY = 'chart107_progress_v1';
+    const questionById: Record<string, Part107Question> = {};
+    for (const q of boot.questions) {
+      questionById[q.id] = q;
+    }
+
+    const drillOptionOrders: Record<string, [number, number, number]> = {};
+    const mockOptionOrders: Record<string, [number, number, number]> = {};
+    function getOptionOrder(
+      cache: Record<string, [number, number, number]>,
+      qId: string
+    ): [number, number, number] {
+      if (!cache[qId]) {
+        cache[qId] = shuffleArray([0, 1, 2]) as [number, number, number];
+      }
+      return cache[qId];
+    }
+
+    const state = {
+      mode: boot.initialMode,
+      topic: boot.initialTopic,
+      drillIdx: 0,
+      drillAnswers: {} as Record<string, number>,
+      drillCountAnswered: 0,
+      missedIds: [] as string[],
+      missedQueue: [] as string[],
+      missedRetryAnswers: {} as Record<string, number>,
+      mockDeck: buildMockDeck(initialUnlocked),
+      mockIdx: 0,
+      mockAnswers: {} as Record<string, number>,
+      mockFlags: {} as Record<string, boolean>,
+      mockDurationSec: initialUnlocked ? 7200 : 1800,
+      mockSecondsLeft: initialUnlocked ? 7200 : 1800,
+      mockRunning: false,
+      mockTimerId: 0 as number,
+      mockGraded: false,
+      lastMockSummary: null as ScoreSummary | null,
+      metarRaw: boot.initialMetar,
+      lastMetar: decodeMetar(boot.initialMetar) as MetarDecodeResult,
+      airspace: boot.initialAirspace,
+      unlocked: initialUnlocked,
+      proToastShown: false,
+      proToastDismissed: false,
+    };
+
+    function markMissedState(qId: string, isCorrect: boolean) {
+      const idx = state.missedIds.indexOf(qId);
+      if (isCorrect) {
+        if (idx >= 0) state.missedIds.splice(idx, 1);
+      } else if (idx < 0) {
+        state.missedIds.push(qId);
+      }
+    }
+
+    function enterMissedQueueMode() {
+      state.topic = 'missed';
+      state.missedQueue = [...state.missedIds];
+      state.missedRetryAnswers = {};
+      state.drillIdx = 0;
+      for (const id of state.missedQueue) {
+        delete drillOptionOrders[id];
+      }
+    }
+
+    function saveProgress() {
+      try {
+        const payload = {
+          drillAnswers: state.drillAnswers,
+          missedIds: state.missedIds,
+          mockDeckIds: state.mockDeck.map((q) => q.id),
+          mockIdx: state.mockIdx,
+          mockAnswers: state.mockAnswers,
+          mockFlags: state.mockFlags,
+          mockDurationSec: state.mockDurationSec,
+          mockSecondsLeft: state.mockSecondsLeft,
+          mockGraded: state.mockGraded,
+          lastMockSummary: state.lastMockSummary,
+        };
+        safeStorageSet('local', PROGRESS_KEY, JSON.stringify(payload));
+      } catch {}
+    }
+
+    function loadProgress() {
+      try {
+        const raw = safeStorageGet('local', PROGRESS_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          if (saved.drillAnswers && typeof saved.drillAnswers === 'object') {
+            for (const [qid, ans] of Object.entries(saved.drillAnswers)) {
+              if (questionById[qid] && (ans === 0 || ans === 1 || ans === 2)) {
+                state.drillAnswers[qid] = ans;
+              }
+            }
+            state.drillCountAnswered = Object.keys(state.drillAnswers).length;
+          }
+          if (Array.isArray(saved.missedIds)) {
+            state.missedIds = saved.missedIds.filter((id: unknown) => typeof id === 'string' && Boolean(questionById[id]));
+          }
+          const expectedSize = state.unlocked ? 60 : 15;
+          if (Array.isArray(saved.mockDeckIds) && saved.mockDeckIds.length === expectedSize) {
+            const restoredDeck = saved.mockDeckIds
+              .map((id: string) => questionById[id])
+              .filter((q: Part107Question | undefined): q is Part107Question => Boolean(q));
+            if (restoredDeck.length === expectedSize) {
+              state.mockDeck = restoredDeck;
+              if (typeof saved.mockIdx === 'number' && saved.mockIdx >= 0 && saved.mockIdx < expectedSize) {
+                state.mockIdx = saved.mockIdx;
+              }
+              if (saved.mockAnswers && typeof saved.mockAnswers === 'object') {
+                for (const [qid, ans] of Object.entries(saved.mockAnswers)) {
+                  if (questionById[qid] && (ans === 0 || ans === 1 || ans === 2)) {
+                    state.mockAnswers[qid] = ans;
+                  }
+                }
+              }
+              if (saved.mockFlags && typeof saved.mockFlags === 'object') {
+                for (const [qid, flag] of Object.entries(saved.mockFlags)) {
+                  if (questionById[qid] && flag === true) state.mockFlags[qid] = true;
+                }
+              }
+              if (typeof saved.mockDurationSec === 'number' && saved.mockDurationSec > 0) {
+                state.mockDurationSec = saved.mockDurationSec;
+              }
+              if (typeof saved.mockSecondsLeft === 'number' && saved.mockSecondsLeft >= 0) {
+                state.mockSecondsLeft = Math.min(state.mockDurationSec, saved.mockSecondsLeft);
+              }
+              if (saved.lastMockSummary && typeof saved.lastMockSummary === 'object') {
+                state.lastMockSummary = saved.lastMockSummary as ScoreSummary;
+              }
+              state.mockGraded = Boolean(saved.mockGraded && state.lastMockSummary);
+            }
+          }
+        }
+      } catch {}
+    }
+    loadProgress();
+
+    // Parse URL query params on load (?mode=, ?topic=, ?q=, ?raw=, ?class=, ?challenge=)
+    const qp = new URLSearchParams(location.search);
+    const qMode = (qp.get('mode') || '').toLowerCase();
+    if (qMode === 'drill' || qMode === 'mock' || qMode === 'metar' || qMode === 'airspace') {
+      state.mode = qMode;
+    }
+    const qTopic = (qp.get('topic') || '').toLowerCase();
+    if (qTopic && (qTopic === 'all' || qTopic === 'missed' || boot.topicNames[qTopic])) {
+      state.topic = qTopic;
+    }
+    const qId = (qp.get('q') || '').toLowerCase().trim();
+    if (qId) {
+      const list = state.topic === 'all' ? boot.questions : boot.questions.filter((q) => q.topic === state.topic);
+      const foundIdx = list.findIndex((q) => q.id.toLowerCase() === qId);
+      if (foundIdx >= 0) {
+        state.drillIdx = foundIdx;
+      } else {
+        const globalIdx = boot.questions.findIndex((q) => q.id.toLowerCase() === qId);
+        if (globalIdx >= 0) {
+          state.topic = 'all';
+          state.drillIdx = globalIdx;
+        }
+      }
+    }
+    const qRaw = qp.get('raw') || qp.get('metar') || '';
+    if (qRaw.trim()) {
+      state.metarRaw = qRaw.trim();
+      state.lastMetar = decodeMetar(state.metarRaw);
+    }
+    const rawClassParam = (qp.get('class') || qp.get('airspace') || '').toUpperCase().trim();
+    if (rawClassParam) {
+      if (rawClassParam.includes('E-SFC') || rawClassParam.includes('SURFACE')) {
+        state.airspace = 'E-SFC';
+      } else {
+        const single = rawClassParam.replace(/^CLASS-?/, '').slice(0, 1);
+        if (single && boot.airspaceSpecs[single]) {
+          state.airspace = single;
+        }
+      }
+    }
+    const qChallenge = Number(qp.get('challenge') || '');
+    if (Number.isFinite(qChallenge) && qChallenge > 0 && qChallenge <= 100) {
+      const banner = document.getElementById('c107ChallengeBanner');
+      const cText = document.getElementById('c107ChallengeText');
+      if (banner && cText) {
+        cText.textContent = `Pilot Challenge: A colleague scored ${Math.round(qChallenge)}% on Chart107. Can you beat ${Math.round(qChallenge)}% on the timed Part 107 Mock?`;
+        banner.classList.remove('hidden');
+      }
+    }
+
+    // DOM References
+    const scoreTextEl = document.getElementById('c107ScoreText')!;
+    const weakTextEl = document.getElementById('c107WeakText')!;
+    const tierBadgeEl = document.getElementById('c107TierBadge')!;
+    const unlockTriggerEl = document.getElementById('c107UnlockTrigger');
+    const btnFullPdfEl = document.getElementById('c107BtnFullPdf')!;
+    const dockPassBtnEl = document.getElementById('c107DockPassBtn')!;
+    const missedOptEl = document.getElementById('c107MissedOpt') as HTMLOptionElement | null;
+    const statusToastEl = document.getElementById('c107StatusToast')!;
+    const proToastEl = document.getElementById('c107ProToast')!;
+    const proToastMsgEl = document.getElementById('c107ProToastMsg')!;
+    const proModalEl = document.getElementById('c107ProModal')!;
+    const modalTitleEl = document.getElementById('c107ModalTitle')!;
+    const checkoutAnchor = document.getElementById('c107ModalCheckout') as HTMLAnchorElement | null;
+    const checkoutUnconf = document.getElementById('c107CheckoutUnconf');
+
+    const topicSelectEl = document.getElementById('c107TopicSelect') as HTMLSelectElement;
+    const drillCounterEl = document.getElementById('c107DrillCounter')!;
+    const drillCfrEl = document.getElementById('c107DrillCfr')!;
+    const drillTierEl = document.getElementById('c107DrillTier')!;
+    const drillFigureWrap = document.getElementById('c107DrillFigureWrap')!;
+    const drillFigureCaption = document.getElementById('c107DrillFigureCaption')!;
+    const drillFigureSvg = document.getElementById('c107DrillFigureSvg')!;
+    const drillMetarWrap = document.getElementById('c107DrillMetarWrap')!;
+    const drillMetarText = document.getElementById('c107DrillMetarText')!;
+    const drillQuestionEl = document.getElementById('c107DrillQuestion')!;
+    const drillProLockEl = document.getElementById('c107DrillProLock')!;
+    const drillOptionsEl = document.getElementById('c107DrillOptions')!;
+    const drillFeedbackEl = document.getElementById('c107DrillFeedback')!;
+    const drillVerdictEl = document.getElementById('c107DrillVerdict')!;
+    const drillExplEl = document.getElementById('c107DrillExplanation')!;
+
+    const mockTimerEl = document.getElementById('c107MockTimer')!;
+    const mockSubtitleEl = document.getElementById('c107MockSubtitle')!;
+    const mockFreeBannerEl = document.getElementById('c107MockFreeBanner')!;
+    const mockStartPauseBtn = document.getElementById('c107MockStartPause')!;
+    const mockNewSetBtn = document.getElementById('c107MockNewSet')!;
+    const mockDotsEl = document.getElementById('c107MockDots')!;
+    const mockQuestionWrap = document.getElementById('c107MockQuestionWrap')!;
+    const mockResultWrap = document.getElementById('c107MockResult')!;
+    const mockCounterEl = document.getElementById('c107MockCounter')!;
+    const mockFlagBtn = document.getElementById('c107MockFlagBtn')!;
+    const mockDomainEl = document.getElementById('c107MockDomain')!;
+    const mockFigureWrap = document.getElementById('c107MockFigureWrap')!;
+    const mockFigureCaption = document.getElementById('c107MockFigureCaption')!;
+    const mockFigureSvg = document.getElementById('c107MockFigureSvg')!;
+    const mockMetarEl = document.getElementById('c107MockMetar')!;
+    const mockStemEl = document.getElementById('c107MockStem')!;
+    const mockOptionsEl = document.getElementById('c107MockOptions')!;
+    const mockAnsweredCountEl = document.getElementById('c107MockAnsweredCount')!;
+    const mockMissedWrap = document.getElementById('c107MockMissedWrap')!;
+    const mockMissedList = document.getElementById('c107MockMissedList')!;
+
+    const metarForm = document.getElementById('c107MetarForm') as HTMLFormElement;
+    const metarInput = document.getElementById('c107MetarInput') as HTMLInputElement;
+    const metarBanner = document.getElementById('c107MetarBanner')!;
+    const metarCatBadge = document.getElementById('c107MetarCatBadge')!;
+    const tafWarnPill = document.getElementById('c107TafWarnPill');
+    const metarVerdictTitle = document.getElementById('c107MetarVerdictTitle')!;
+    const metarStationLine = document.getElementById('c107MetarStationLine')!;
+    const metarMaxAlt = document.getElementById('c107MetarMaxAlt')!;
+    const metarWind = document.getElementById('c107MetarWind')!;
+    const metarVis = document.getElementById('c107MetarVis')!;
+    const metarCeil = document.getElementById('c107MetarCeil')!;
+    const metarTemp = document.getElementById('c107MetarTemp')!;
+    const metarAlt = document.getElementById('c107MetarAlt')!;
+    const metarSky = document.getElementById('c107MetarSky')!;
+    const metarReasons = document.getElementById('c107MetarReasons')!;
+    const tafPeriodsWrap = document.getElementById('c107TafPeriodsWrap')!;
+    const tafValidMeta = document.getElementById('c107TafValidMeta')!;
+    const tafPeriodsList = document.getElementById('c107TafPeriodsList')!;
+
+    let statusToastTimer = 0;
+    function showStatusToast(msg: string) {
+      statusToastEl.textContent = msg;
+      statusToastEl.classList.remove('hidden');
+      clearTimeout(statusToastTimer);
+      statusToastTimer = window.setTimeout(() => {
+        statusToastEl.classList.add('hidden');
+      }, 2800);
+    }
+
+    function getFilteredQuestions(): Part107Question[] {
+      if (state.topic === 'missed') {
+        const sourceIds = state.missedQueue.length > 0 ? state.missedQueue : state.missedIds;
+        const missedQs = sourceIds
+          .map((id) => questionById[id])
+          .filter((q): q is Part107Question => Boolean(q));
+        if (missedQs.length > 0) return missedQs;
+        return boot.questions;
+      }
+      if (state.topic === 'all') return boot.questions;
+      return boot.questions.filter((q) => q.topic === state.topic);
+    }
+
+    function buildChallengeScoreText(summary: ScoreSummary): string {
+      const grid = (summary.domainScores || [])
+        .slice(0, 6)
+        .map((d) => {
+          if (d.total === 0) return '⬜';
+          if (d.pct >= 80) return '🟩';
+          if (d.pct >= 70) return '🟨';
+          return '🟥';
+        })
+        .join('');
+      const verdict = summary.pct >= 70 ? 'PASS' : 'DRILL';
+      const challengeUrl = `${boot.siteUrl}/?mode=mock&challenge=${summary.pct}`;
+      return `Chart107 FAA Part 107 Mock: ${summary.pct}% ${verdict} (${summary.correct}/${summary.total}) | ${grid || '🟩🟩🟩🟩🟩🟩'} | Beat my score: ${challengeUrl}`;
+    }
+
+    function computeDrillSummary(): ScoreSummary {
+      let correct = 0;
+      let total = 0;
+      const byTopic: Record<string, { c: number; t: number }> = {};
+      for (const t of boot.topics) byTopic[t.slug] = { c: 0, t: 0 };
+      const missedItems: CramPdfMissedItem[] = [];
+
+      for (const q of boot.questions) {
+        if (state.drillAnswers[q.id] !== undefined) {
+          total++;
+          const ok = state.drillAnswers[q.id] === q.correctIndex;
+          if (ok) correct++;
+          byTopic[q.topic].t++;
+          if (ok) {
+            byTopic[q.topic].c++;
+          } else {
+            missedItems.push({
+              id: q.id,
+              cfrRef: q.cfrRef,
+              topicName: boot.topicNames[q.topic] || q.topic,
+              question: q.question,
+              metarSample: q.metarSample,
+              correctAnswer: q.options[q.correctIndex],
+              explanation: q.explanation,
+            });
+          }
+        }
+      }
+
+      const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+      let weakSlug = '';
+      let worstAcc = 2;
+      const domainScores: CramPdfDomainScore[] = boot.topics.map((t) => {
+        const rec = byTopic[t.slug];
+        const dPct = rec.t > 0 ? Math.round((rec.c / rec.t) * 100) : 0;
+        if (rec.t > 0 && rec.c / rec.t < worstAcc) {
+          worstAcc = rec.c / rec.t;
+          weakSlug = t.slug;
+        }
+        return { name: t.shortName, correct: rec.c, total: rec.t, pct: dPct };
+      });
+
+      const weakTopicSlug = weakSlug || 'airspace-sectional-charts';
+      const weakTopicName = boot.topicNames[weakTopicSlug] || 'Airspace & Charts';
+      return {
+        source: 'drill',
+        correct,
+        total,
+        pct,
+        weakTopicSlug,
+        weakTopicName,
+        domainScores,
+        missedItems,
+      };
+    }
+
+    function computeActiveStats(): ScoreSummary {
+      if (state.lastMockSummary && (state.mode === 'mock' || state.drillCountAnswered === 0)) {
+        return state.lastMockSummary;
+      }
+      const drill = computeDrillSummary();
+      if (drill.total === 0 && state.lastMockSummary) return state.lastMockSummary;
+      return drill;
+    }
+
+    function updateStatusBar() {
+      const stats = computeActiveStats();
+      if (stats.total > 0) {
+        const badge = stats.pct >= 70 ? 'PASS' : 'DRILL';
+        const prefix = stats.source === 'mock' ? 'Mock' : 'Score';
+        scoreTextEl.textContent = `${prefix}: ${stats.correct}/${stats.total} (${stats.pct}% ${badge})`;
+        weakTextEl.textContent = stats.weakTopicName;
+      } else {
+        scoreTextEl.textContent = 'Score: 0/0 (Pass 70%)';
+        weakTextEl.textContent =
+          state.topic === 'all' ? 'All 6 ACS Domains' : boot.topicNames[state.topic] || 'All 6 ACS Domains';
+      }
+
+      const freeCount = boot.questions.filter((q) => q.tier === 'free').length;
+      if (missedOptEl) {
+        missedOptEl.textContent = `Missed Questions (${state.missedIds.length})`;
+      }
+      if (state.unlocked) {
+        tierBadgeEl.textContent = `2026 Full Pass (${boot.questions.length} Qs)`;
+        tierBadgeEl.style.background = 'var(--ok-bg)';
+        tierBadgeEl.style.color = 'var(--ok-ink)';
+        if (unlockTriggerEl) unlockTriggerEl.style.display = 'none';
+        btnFullPdfEl.textContent = 'Download 4-Page Cram PDF';
+        dockPassBtnEl.textContent = '4-Page PDF';
+      } else {
+        tierBadgeEl.textContent = `Free Lab (${freeCount}/${boot.questions.length} Qs)`;
+        tierBadgeEl.style.background = 'var(--accent-soft)';
+        tierBadgeEl.style.color = 'var(--accent)';
+        if (unlockTriggerEl) unlockTriggerEl.style.display = '';
+        btnFullPdfEl.textContent = `4-Page Cram PDF (${boot.priceDisplay})`;
+        dockPassBtnEl.textContent = `Pass ${boot.priceDisplay}`;
+      }
+    }
+
+    function maybeTriggerGoldenToast(reason: string) {
+      if (state.unlocked || state.proToastShown || state.proToastDismissed) return;
+      state.proToastShown = true;
+      const stats = computeActiveStats();
+      if (reason === 'metar') {
+        proToastMsgEl.textContent = `Decoded ${state.lastMetar.station}. Unlock 12 CT-8080-2H visuals, 60-Q timed PSI mocks & the 4-page Cram PDF (${boot.priceDisplay}).`;
+      } else if (reason === 'export') {
+        proToastMsgEl.textContent = `Free card saved. Unlock the 4-page personalized Cram PDF + all 96 questions for ${stats.weakTopicName} (${boot.priceDisplay}).`;
+      } else if (stats.total > 0 && stats.pct < 70) {
+        proToastMsgEl.textContent = `Current readiness: ${stats.pct}% (Focus: ${stats.weakTopicName}). Avoid a $175 PSI retake fee: unlock all 96 ACS drills & 4-page remediation PDF for ${boot.priceDisplay}.`;
+      } else if (stats.total > 0 && stats.pct >= 70) {
+        proToastMsgEl.textContent = `Strong ${stats.pct}% start! Put it to the test with a full 60-question 2-hour timed PSI mock + 4-page Cram PDF (${boot.priceDisplay} once).`;
+      } else {
+        proToastMsgEl.textContent = `Ready to lock in your Part 107 score? Unlock all 96 ACS questions, 60-Q timed PSI mocks, and the 4-page Cram PDF (${boot.priceDisplay}).`;
+      }
+      window.setTimeout(() => {
+        if (!state.unlocked && !state.proToastDismissed) {
+          proToastEl.classList.remove('hidden');
+        }
+      }, 900);
+    }
+
+    function openProModal(contextSource: string) {
+      const stats = computeActiveStats();
+      let dynamicTitle = `Unlock Full ${stats.weakTopicName} + 96-Q Part 107 Pass (${boot.priceDisplay})`;
+      if (state.mode === 'metar') {
+        dynamicTitle = `Unlock Full ${state.lastMetar.station} Weather + 96-Q Exam Pass (${boot.priceDisplay})`;
+      } else if (state.mode === 'airspace') {
+        dynamicTitle = `Unlock Class ${state.airspace} Visuals + 96-Q Exam Pass (${boot.priceDisplay})`;
+      } else if (state.mode === 'mock') {
+        dynamicTitle = `Unlock Full 60-Q Timed PSI Exam + 4-Page Cram PDF (${boot.priceDisplay})`;
+      }
+      modalTitleEl.textContent = dynamicTitle;
+      proModalEl.classList.remove('hidden');
+      proToastEl.classList.add('hidden');
+      trackEvent('upgrade_modal_shown', `${contextSource}:${state.mode}`);
+    }
+
+    function closeProModal() {
+      proModalEl.classList.add('hidden');
+    }
+
+    // ==================== MODE SWITCHER ====================
+    function setMode(nextMode: 'drill' | 'mock' | 'metar' | 'airspace') {
+      state.mode = nextMode;
+      document.querySelectorAll<HTMLElement>('[data-lab-panel]').forEach((el) => {
+        el.classList.toggle('hidden', el.dataset.labPanel !== nextMode);
+      });
+      document.querySelectorAll<HTMLButtonElement>('[data-lab-mode]').forEach((btn) => {
+        const active = btn.dataset.labMode === nextMode;
+        btn.classList.toggle('is-active', active);
+        if (btn.getAttribute('role') === 'tab') {
+          btn.setAttribute('aria-selected', String(active));
+        }
+      });
+      if (nextMode === 'drill') renderDrill();
+      if (nextMode === 'mock') renderMock();
+      if (nextMode === 'metar') renderMetar(state.metarRaw, false, true);
+      if (nextMode === 'airspace') renderAirspace(state.airspace, false);
+      updateStatusBar();
+    }
+
+    function renderFigureInto(
+      wrapEl: HTMLElement,
+      captionEl: HTMLElement,
+      svgHostEl: HTMLElement,
+      figureId?: VisualFigureId
+    ) {
+      if (figureId && CT8080_FIGURES[figureId]) {
+        const fig = CT8080_FIGURES[figureId];
+        captionEl.textContent = fig.caption;
+        svgHostEl.innerHTML = fig.svg;
+        wrapEl.classList.remove('hidden');
+      } else {
+        wrapEl.classList.add('hidden');
+        svgHostEl.innerHTML = '';
+      }
+    }
+
+    // ==================== MODE 1: EXAM DRILL ====================
+    function renderDrill() {
+      const list = getFilteredQuestions();
+      if (!list.length) return;
+      if (state.drillIdx >= list.length) state.drillIdx = 0;
+      if (state.drillIdx < 0) state.drillIdx = list.length - 1;
+      const q = list[state.drillIdx];
+
+      drillCounterEl.textContent = `Q ${state.drillIdx + 1} / ${list.length}`;
+      drillCfrEl.textContent = q.cfrRef;
+      const isProLocked = q.tier === 'pro' && !state.unlocked;
+      drillTierEl.textContent = q.tier === 'pro' ? (state.unlocked ? 'PRO UNLOCKED' : 'PRO PASS') : 'FREE';
+      drillTierEl.style.background = q.tier === 'pro' ? (state.unlocked ? 'var(--ok-bg)' : 'var(--warn-bg)') : 'var(--ok-bg)';
+      drillTierEl.style.color = q.tier === 'pro' ? (state.unlocked ? 'var(--ok-ink)' : 'var(--warn-ink)') : 'var(--ok-ink)';
+
+      renderFigureInto(drillFigureWrap, drillFigureCaption, drillFigureSvg, q.figureId);
+
+      if (q.metarSample) {
+        drillMetarText.textContent = q.metarSample;
+        drillMetarWrap.classList.remove('hidden');
+      } else {
+        drillMetarWrap.classList.add('hidden');
+      }
+
+      drillQuestionEl.textContent = q.question;
+      drillProLockEl.classList.toggle('hidden', !isProLocked);
+
+      const isMissedMode = state.topic === 'missed';
+      const chosen = isMissedMode ? state.missedRetryAnswers[q.id] : state.drillAnswers[q.id];
+      const letters = ['A', 'B', 'C'];
+      const order = getOptionOrder(drillOptionOrders, q.id);
+      drillOptionsEl.innerHTML = '';
+
+      order.forEach((origIdx, dispIdx) => {
+        const optText = q.options[origIdx];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'c107-opt-btn glass-pill-btn spring-press w-full text-left rounded-2xl px-4 py-3 flex items-start gap-3 cursor-pointer';
+        if (isProLocked) {
+          btn.style.opacity = '0.52';
+        }
+        if (!isProLocked && chosen !== undefined) {
+          if (origIdx === q.correctIndex) {
+            btn.style.background = 'var(--ok-bg)';
+            btn.style.borderColor = 'var(--ok-border)';
+          } else if (origIdx === chosen && chosen !== q.correctIndex) {
+            btn.style.background = 'var(--err-bg)';
+            btn.style.borderColor = 'var(--err-border)';
+          }
+        }
+
+        const badge = document.createElement('span');
+        badge.className = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold';
+        badge.style.background = 'var(--accent-soft)';
+        badge.style.color = 'var(--accent)';
+        badge.textContent = letters[dispIdx];
+
+        const label = document.createElement('span');
+        label.className = 'text-xs sm:text-sm font-medium leading-snug';
+        label.style.color = 'var(--ink-primary)';
+        label.textContent = optText;
+
+        btn.appendChild(badge);
+        btn.appendChild(label);
+
+        btn.addEventListener('click', () => {
+          if (isProLocked) {
+            openProModal('pro_question_click');
+            return;
+          }
+          markLivePreviewOnce('chart107_lab');
+          const wasUnanswered = state.drillAnswers[q.id] === undefined;
+          const isOk = origIdx === q.correctIndex;
+          if (isMissedMode) {
+            state.missedRetryAnswers[q.id] = origIdx;
+            state.drillAnswers[q.id] = origIdx;
+            markMissedState(q.id, isOk);
+            if (wasUnanswered) {
+              state.drillCountAnswered++;
+            }
+            trackEvent('drill_missed_retry', `${q.id}:${isOk ? 'cleared' : 'kept'}`);
+          } else {
+            state.drillAnswers[q.id] = origIdx;
+            markMissedState(q.id, isOk);
+            if (wasUnanswered) {
+              state.drillCountAnswered++;
+              trackEvent('drill_answer', `${q.id}:${isOk ? 'ok' : 'miss'}`);
+            }
+          }
+          saveProgress();
+          renderDrill();
+          updateStatusBar();
+          if (state.drillCountAnswered >= 3) {
+            maybeTriggerGoldenToast('drill');
+          }
+        });
+
+        drillOptionsEl.appendChild(btn);
+      });
+
+      if (!isProLocked && chosen !== undefined) {
+        const isCorrect = chosen === q.correctIndex;
+        const correctDispIdx = order.indexOf(q.correctIndex);
+        drillFeedbackEl.classList.remove('hidden');
+        drillFeedbackEl.style.background = isCorrect ? 'var(--ok-bg)' : 'var(--err-bg)';
+        drillFeedbackEl.style.border = `1px solid ${isCorrect ? 'var(--ok-border)' : 'var(--err-border)'}`;
+        drillVerdictEl.style.color = isCorrect ? 'var(--ok-ink)' : 'var(--err-ink)';
+        if (isMissedMode) {
+          drillVerdictEl.textContent = isCorrect
+            ? `Correct: Cleared from Missed Queue (${q.cfrRef})`
+            : `Still Missed: Kept in Queue | Answer is ${letters[correctDispIdx >= 0 ? correctDispIdx : q.correctIndex]} (${q.cfrRef})`;
+        } else {
+          drillVerdictEl.textContent = isCorrect
+            ? `Correct (${q.cfrRef})`
+            : `Incorrect: Answer is ${letters[correctDispIdx >= 0 ? correctDispIdx : q.correctIndex]} (${q.cfrRef})`;
+        }
+        drillExplEl.textContent = q.explanation;
+      } else {
+        drillFeedbackEl.classList.add('hidden');
+      }
+    }
+
+    // ==================== MODE 2: 60-Q PRO PSI MOCK / 15-Q FREE MINI-MOCK ====================
+    function formatHms(sec: number): string {
+      const s = Math.max(0, Math.floor(sec));
+      const h = String(Math.floor(s / 3600)).padStart(2, '0');
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${h}:${m}:${r}`;
+    }
+
+    function stopMockTimer() {
+      state.mockRunning = false;
+      clearInterval(state.mockTimerId);
+      mockStartPauseBtn.textContent =
+        state.mockSecondsLeft < state.mockDurationSec ? 'Resume Timer' : 'Start Timer';
+      saveProgress();
+    }
+
+    function toggleMockTimer() {
+      markLivePreviewOnce('chart107_lab');
+      if (state.mockRunning) {
+        stopMockTimer();
+      } else {
+        state.mockRunning = true;
+        mockStartPauseBtn.textContent = 'Pause Timer';
+        state.mockTimerId = window.setInterval(() => {
+          if (state.mockSecondsLeft > 0) {
+            state.mockSecondsLeft--;
+            mockTimerEl.textContent = formatHms(state.mockSecondsLeft);
+            if (state.mockSecondsLeft % 15 === 0) saveProgress();
+          } else {
+            stopMockTimer();
+            gradeMockExam();
+          }
+        }, 1000);
+      }
+    }
+
+    function resetMockDeck(announce = false) {
+      stopMockTimer();
+      for (const k of Object.keys(mockOptionOrders)) delete mockOptionOrders[k];
+      state.mockDeck = buildMockDeck(state.unlocked);
+      state.mockDurationSec = state.unlocked ? 7200 : 1800;
+      state.mockSecondsLeft = state.mockDurationSec;
+      state.mockAnswers = {};
+      state.mockFlags = {};
+      state.mockIdx = 0;
+      state.mockGraded = false;
+      saveProgress();
+      renderMock();
+      if (announce) {
+        showStatusToast(
+          state.unlocked ? 'Generated fresh 60-Q ACS-weighted PSI exam set' : 'Generated fresh 15-Q Free Mini-Mock set'
+        );
+      }
+    }
+
+    function renderMock() {
+      mockTimerEl.textContent = formatHms(state.mockSecondsLeft);
+      const deckLen = state.mockDeck.length;
+
+      mockSubtitleEl.textContent = state.unlocked
+        ? 'Full 60-Q ACS-Weighted PSI Mock Exam (2:00:00 · Pass >= 42/60 = 70%)'
+        : `Free 15-Q Mini-Mock · Unlock Full 60-Q PSI Exam (${boot.priceDisplay})`;
+      mockNewSetBtn.textContent = state.unlocked ? 'New 60-Q Exam Set' : 'New 15-Q Set';
+      mockFreeBannerEl.classList.toggle('hidden', state.unlocked);
+
+      // Render navigator dots (with flagged amber highlight!)
+      mockDotsEl.innerHTML = '';
+      state.mockDeck.forEach((q, idx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        const isCurrent = idx === state.mockIdx;
+        const isAnswered = state.mockAnswers[q.id] !== undefined;
+        const isFlagged = Boolean(state.mockFlags[q.id]);
+        dot.className = 'h-6 w-6 rounded-full font-mono text-[10px] font-bold cursor-pointer transition';
+        dot.textContent = String(idx + 1);
+        dot.title = isFlagged ? `Q${idx + 1} (Flagged for Review)` : `Question ${idx + 1}`;
+        dot.style.border = isCurrent
+          ? '2px solid var(--accent)'
+          : isFlagged
+            ? '2px solid var(--warn-ink)'
+            : '1px solid var(--glass-border-subtle)';
+        if (isFlagged && !isAnswered) {
+          dot.style.background = 'var(--warn-bg)';
+          dot.style.color = 'var(--warn-ink)';
+        } else if (isAnswered) {
+          dot.style.background = 'var(--accent)';
+          dot.style.color = 'var(--accent-ink)';
+        } else {
+          dot.style.background = 'var(--glass-bg)';
+          dot.style.color = 'var(--ink-secondary)';
+        }
+        dot.addEventListener('click', () => {
+          state.mockGraded = false;
+          state.mockIdx = idx;
+          renderMock();
+        });
+        mockDotsEl.appendChild(dot);
+      });
+
+      if (state.mockGraded) {
+        mockQuestionWrap.classList.add('hidden');
+        mockResultWrap.classList.remove('hidden');
+        return;
+      }
+
+      mockQuestionWrap.classList.remove('hidden');
+      mockResultWrap.classList.add('hidden');
+
+      const q = state.mockDeck[state.mockIdx];
+      if (!q) return;
+      const isFlagged = Boolean(state.mockFlags[q.id]);
+      mockCounterEl.textContent = `Question ${state.mockIdx + 1} of ${deckLen}`;
+      mockDomainEl.textContent = `${boot.topicNames[q.topic] || q.topic} (${q.cfrRef})`;
+      mockFlagBtn.textContent = isFlagged ? 'Flagged ★' : 'Flag for Review';
+      mockFlagBtn.style.background = isFlagged ? 'var(--warn-bg)' : 'var(--glass-bg)';
+      mockFlagBtn.style.color = isFlagged ? 'var(--warn-ink)' : 'var(--ink-primary)';
+      mockFlagBtn.style.borderColor = isFlagged ? 'var(--warn-border)' : 'var(--glass-border)';
+      mockStemEl.textContent = q.question;
+
+      renderFigureInto(mockFigureWrap, mockFigureCaption, mockFigureSvg, q.figureId);
+
+      if (q.metarSample) {
+        mockMetarEl.textContent = q.metarSample;
+        mockMetarEl.classList.remove('hidden');
+      } else {
+        mockMetarEl.classList.add('hidden');
+      }
+
+      mockOptionsEl.innerHTML = '';
+      const letters = ['A', 'B', 'C'];
+      const order = getOptionOrder(mockOptionOrders, q.id);
+      order.forEach((origIdx, dispIdx) => {
+        const optText = q.options[origIdx];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isPicked = state.mockAnswers[q.id] === origIdx;
+        btn.className = 'glass-pill-btn spring-press w-full text-left rounded-2xl px-4 py-2.5 flex items-start gap-3 cursor-pointer';
+        if (isPicked) {
+          btn.style.background = 'var(--accent-soft)';
+          btn.style.borderColor = 'var(--accent)';
+        }
+
+        const badge = document.createElement('span');
+        badge.className = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold';
+        badge.style.background = isPicked ? 'var(--accent)' : 'var(--glass-pill-active)';
+        badge.style.color = isPicked ? 'var(--accent-ink)' : 'var(--ink-primary)';
+        badge.textContent = letters[dispIdx];
+
+        const label = document.createElement('span');
+        label.className = 'text-xs sm:text-sm font-medium';
+        label.style.color = 'var(--ink-primary)';
+        label.textContent = optText;
+
+        btn.appendChild(badge);
+        btn.appendChild(label);
+        btn.addEventListener('click', () => {
+          markLivePreviewOnce('chart107_lab');
+          if (!state.mockRunning && state.mockSecondsLeft === state.mockDurationSec) {
+            toggleMockTimer();
+          }
+          state.mockAnswers[q.id] = origIdx;
+          saveProgress();
+          renderMock();
+        });
+        mockOptionsEl.appendChild(btn);
+      });
+
+      const answeredCount = Object.keys(state.mockAnswers).length;
+      const flaggedCount = Object.values(state.mockFlags).filter(Boolean).length;
+      mockAnsweredCountEl.textContent =
+        flaggedCount > 0
+          ? `${answeredCount} / ${deckLen} answered · ${flaggedCount} flagged`
+          : `${answeredCount} / ${deckLen} answered`;
+    }
+
+    function gradeMockExam(silent = false) {
+      stopMockTimer();
+      state.mockGraded = true;
+      if (!silent) markLivePreviewOnce('chart107_lab');
+
+      const gradedPool = state.mockDeck;
+      let correct = 0;
+      const byTopic: Record<string, { c: number; t: number }> = {};
+      for (const t of boot.topics) {
+        byTopic[t.slug] = { c: 0, t: 0 };
+      }
+      const missedItems: CramPdfMissedItem[] = [];
+
+      for (const q of gradedPool) {
+        byTopic[q.topic].t++;
+        const isOk = state.mockAnswers[q.id] === q.correctIndex;
+        markMissedState(q.id, isOk);
+        if (isOk) {
+          correct++;
+          byTopic[q.topic].c++;
+        } else {
+          missedItems.push({
+            id: q.id,
+            cfrRef: q.cfrRef,
+            topicName: boot.topicNames[q.topic] || q.topic,
+            question: q.question,
+            metarSample: q.metarSample,
+            correctAnswer: q.options[q.correctIndex],
+            explanation: q.explanation,
+          });
+        }
+      }
+
+      const pct = gradedPool.length ? Math.round((correct / gradedPool.length) * 100) : 0;
+      const passed = pct >= 70;
+      const elapsedSec = Math.max(0, state.mockDurationSec - state.mockSecondsLeft);
+      if (!silent) {
+        trackEvent('tool_complete', `mock_grade:${gradedPool.length}q:${pct}pct`);
+      }
+
+      const banner = document.getElementById('c107MockResultBanner')!;
+      banner.style.background = passed ? 'var(--ok-bg)' : 'var(--err-bg)';
+      banner.style.border = `1px solid ${passed ? 'var(--ok-border)' : 'var(--err-border)'}`;
+      const titleEl = document.getElementById('c107MockPassTitle')!;
+      titleEl.style.color = passed ? 'var(--ok-ink)' : 'var(--err-ink)';
+      titleEl.textContent = `${pct}% (${correct}/${gradedPool.length}) - ${passed ? 'PASS (FAA Threshold >= 70%)' : 'NEEDS DRILL (< 70%)'}`;
+
+      const subText =
+        gradedPool.length === 60
+          ? `Full 60-Q PSI UAG Simulation (Pass >= 42/60) | Time used: ${formatHms(elapsedSec)}`
+          : `Free 15-Q Mini-Mock (Projected ~${Math.round((pct / 100) * 60)}/60 on full PSI exam) | Time used: ${formatHms(elapsedSec)}`;
+      document.getElementById('c107MockPassSub')!.textContent = subText;
+
+      const grid = document.getElementById('c107MockDomainGrid')!;
+      grid.innerHTML = '';
+      let weakestSlug = boot.topics[0].slug;
+      let weakestPct = 101;
+      const domainScores: CramPdfDomainScore[] = [];
+
+      for (const t of boot.topics) {
+        const rec = byTopic[t.slug];
+        const tPct = rec.t ? Math.round((rec.c / rec.t) * 100) : 0;
+        domainScores.push({ name: t.shortName, correct: rec.c, total: rec.t, pct: tPct });
+        if (rec.t > 0 && tPct < weakestPct) {
+          weakestPct = tPct;
+          weakestSlug = t.slug;
+        }
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl p-3 space-y-1.5';
+        card.style.background = 'var(--glass-bg)';
+        card.style.border = '1px solid var(--glass-border)';
+        card.innerHTML =
+          `<div class="flex items-center justify-between text-xs font-semibold">` +
+          `<span>${t.shortName}</span>` +
+          `<span class="font-mono" style="color:${tPct >= 70 ? 'var(--ok-ink)' : 'var(--err-ink)'}">${rec.c}/${rec.t} (${tPct}%)</span>` +
+          `</div>` +
+          `<div class="h-1.5 w-full rounded-full overflow-hidden" style="background:var(--divider)">` +
+          `<div class="h-full rounded-full" style="width:${tPct}%;background:${tPct >= 70 ? 'var(--ok-ink)' : 'var(--err-ink)'}"></div>` +
+          `</div>`;
+        grid.appendChild(card);
+      }
+
+      // Store unified mock summary so cockpit status, 16:9 PNG, and 4-Page PDF all sync!
+      state.lastMockSummary = {
+        source: 'mock',
+        correct,
+        total: gradedPool.length,
+        pct,
+        weakTopicSlug: weakestSlug,
+        weakTopicName: boot.topicNames[weakestSlug] || 'Airspace & Charts',
+        domainScores,
+        missedItems,
+      };
+      updateStatusBar();
+
+      // Render missed questions review list
+      if (missedItems.length > 0) {
+        mockMissedWrap.classList.remove('hidden');
+        mockMissedList.innerHTML = '';
+        for (const m of missedItems.slice(0, 12)) {
+          const itemEl = document.createElement('div');
+          itemEl.className = 'rounded-xl p-3 text-xs space-y-1';
+          itemEl.style.background = 'var(--input-bg)';
+          itemEl.style.border = '1px solid var(--glass-border-subtle)';
+          const h = document.createElement('div');
+          h.className = 'font-bold';
+          h.style.color = 'var(--ink-primary)';
+          h.textContent = `[${m.topicName} · ${m.cfrRef}] ${m.question}`;
+          const a = document.createElement('div');
+          a.className = 'font-semibold';
+          a.style.color = 'var(--ok-ink)';
+          a.textContent = `Correct: ${m.correctAnswer}`;
+          const ex = document.createElement('div');
+          ex.style.color = 'var(--ink-secondary)';
+          ex.textContent = m.explanation;
+          itemEl.appendChild(h);
+          itemEl.appendChild(a);
+          itemEl.appendChild(ex);
+          mockMissedList.appendChild(itemEl);
+        }
+      } else {
+        mockMissedWrap.classList.add('hidden');
+      }
+
+      const weakBtn = document.getElementById('c107MockDrillWeakBtn')!;
+      if (missedItems.length > 0) {
+        weakBtn.dataset.weakSlug = 'missed';
+        weakBtn.textContent = `Drill Missed Questions (${missedItems.length})`;
+      } else {
+        weakBtn.dataset.weakSlug = weakestSlug;
+        weakBtn.textContent = `Drill ${boot.topicNames[weakestSlug] || 'Weak Topic'}`;
+      }
+
+      if (!silent) saveProgress();
+      renderMock();
+      if (!silent) maybeTriggerGoldenToast('drill');
+    }
+
+    // ==================== MODE 3: METAR & TAF DECODER ====================
+    function getFlightCatColor(cat: 'VFR' | 'MVFR' | 'IFR' | 'LIFR'): string {
+      if (cat === 'LIFR') return '#a21caf';
+      if (cat === 'IFR') return '#dc2626';
+      if (cat === 'MVFR') return '#1d4ed8';
+      return '#059669';
+    }
+
+    function renderMetar(rawStr: string, fromUserAction = false, syncInput = true) {
+      const clean = String(rawStr || '').trim();
+      state.metarRaw = clean;
+      if (syncInput && metarInput.value !== clean) {
+        metarInput.value = clean;
+      }
+
+      if (!clean) {
+        metarCatBadge.textContent = 'IDLE';
+        metarCatBadge.style.background = 'var(--glass-pill-active)';
+        metarCatBadge.style.color = 'var(--ink-secondary)';
+        metarBanner.style.background = 'var(--glass-bg)';
+        metarBanner.style.border = '1px solid var(--glass-border)';
+        metarVerdictTitle.style.color = 'var(--ink-primary)';
+        metarVerdictTitle.textContent = 'Paste or type a METAR or TAF above (or tap a preset airport)';
+        metarStationLine.textContent = 'Supports US ICAO METAR, SPECI, TAF AMD, FM, TEMPO, BECMG & WS';
+        metarMaxAlt.textContent = '--';
+        metarWind.textContent = '--';
+        metarVis.textContent = '--';
+        metarCeil.textContent = '--';
+        metarTemp.textContent = '--';
+        metarAlt.textContent = '--';
+        metarSky.textContent = '--';
+        metarReasons.innerHTML = '';
+        tafPeriodsList.innerHTML = '';
+        tafPeriodsWrap.classList.add('hidden');
+        if (tafWarnPill) tafWarnPill.classList.add('hidden');
+        return;
+      }
+
+      const res = decodeMetar(clean);
+      state.lastMetar = res;
+
+      metarCatBadge.textContent = res.flightCategory;
+      metarCatBadge.style.background = getFlightCatColor(res.flightCategory);
+      metarCatBadge.style.color = '#ffffff';
+
+      const isNoGo = res.legalStatus === 'NO-GO';
+      const isCaution = res.legalStatus === 'CAUTION';
+      metarBanner.style.background = isNoGo ? 'var(--err-bg)' : isCaution ? 'var(--warn-bg)' : 'var(--ok-bg)';
+      metarBanner.style.border = `1px solid ${isNoGo ? 'var(--err-border)' : isCaution ? 'var(--warn-border)' : 'var(--ok-border)'}`;
+      metarVerdictTitle.style.color = isNoGo ? 'var(--err-ink)' : isCaution ? 'var(--warn-ink)' : 'var(--ok-ink)';
+      metarVerdictTitle.textContent = res.verdictTitle;
+      metarStationLine.textContent = `${res.reportType} ${res.station} | ${res.timeZulu}`;
+      metarMaxAlt.textContent = `${res.maxLegalDroneFtAgl} ft AGL`;
+
+      metarWind.textContent = `${res.windDir} @ ${res.windSpeedKt} kt${res.windGustKt ? ` G${res.windGustKt}` : ''}`;
+      metarVis.textContent = `${res.visibilityDisplay} ${res.visibilitySm >= 3 ? '(OK)' : '(NO-GO)'}`;
+      metarCeil.textContent = res.lowestCeilingFt !== null ? `${res.lowestCeilingFt.toLocaleString()} ft AGL` : 'None (Clear/SCT)';
+      metarTemp.textContent =
+        res.tempC !== null
+          ? `${res.tempC}C / ${res.dewpointC}C (Spread ${res.spreadC}C${res.spreadC !== null && res.spreadC <= 2 ? ' FOG RISK' : ''})`
+          : 'Not reported';
+      metarAlt.textContent = res.altimeterInHg !== null ? `${res.altimeterInHg.toFixed(2)} inHg` : 'Not reported';
+      const skyParts = [...res.clouds.map((c) => c.code), ...res.weatherPhenomena];
+      metarSky.textContent = skyParts.length ? skyParts.join(' | ') : 'SKC / Clear';
+
+      metarReasons.innerHTML = '';
+      for (const reason of res.verdictReasons) {
+        const li = document.createElement('li');
+        li.textContent = reason;
+        metarReasons.appendChild(li);
+      }
+
+      // Decode full TAF forecast blocks if TAF detected
+      if (isTafString(clean)) {
+        const taf = decodeTaf(clean);
+        const initialPeriod = taf.periods.find((p) => p.type === 'INITIAL') || taf.periods[0];
+        const hasLaterNoGo =
+          Boolean(initialPeriod && initialPeriod.legalStatus === 'GO') &&
+          taf.periods.some((p, idx) => idx > 0 && p.type !== 'INITIAL' && p.legalStatus === 'NO-GO');
+        if (tafWarnPill) tafWarnPill.classList.toggle('hidden', !hasLaterNoGo);
+        tafPeriodsWrap.classList.remove('hidden');
+        tafValidMeta.textContent = `${taf.station}${taf.modifier ? ` ${taf.modifier}` : ''} · Valid ${taf.validWindow}`;
+        tafPeriodsList.innerHTML = '';
+        for (const p of taf.periods) {
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl p-3 space-y-1.5 text-xs';
+          card.style.background = 'var(--input-bg)';
+          card.style.border = `1px solid ${
+            p.legalStatus === 'NO-GO'
+              ? 'var(--err-border)'
+              : p.legalStatus === 'CAUTION'
+                ? 'var(--warn-border)'
+                : 'var(--ok-border)'
+          }`;
+
+          const top = document.createElement('div');
+          top.className = 'flex items-center justify-between gap-2';
+          const lbl = document.createElement('span');
+          lbl.className = 'font-mono text-[11px] font-bold';
+          lbl.style.color = 'var(--ink-primary)';
+          lbl.textContent = p.timeLabel;
+
+          const badge = document.createElement('span');
+          badge.className = 'rounded-full px-2 py-0.5 font-mono text-[10px] font-bold shrink-0';
+          badge.style.background =
+            p.legalStatus === 'NO-GO'
+              ? 'var(--err-bg)'
+              : p.legalStatus === 'CAUTION'
+                ? 'var(--warn-bg)'
+                : 'var(--ok-bg)';
+          badge.style.color =
+            p.legalStatus === 'NO-GO'
+              ? 'var(--err-ink)'
+              : p.legalStatus === 'CAUTION'
+                ? 'var(--warn-ink)'
+                : 'var(--ok-ink)';
+          badge.textContent = `${p.legalStatus} · ${p.maxLegalDroneFtAgl}ft`;
+          top.appendChild(lbl);
+          top.appendChild(badge);
+
+          const rawLine = document.createElement('div');
+          rawLine.className = 'font-mono text-[11px] break-words';
+          rawLine.style.color = 'var(--accent)';
+          rawLine.textContent = p.rawBlock;
+
+          const sumLine = document.createElement('div');
+          sumLine.className = 'text-[11px] leading-snug';
+          sumLine.style.color = 'var(--ink-secondary)';
+          sumLine.textContent = `${p.flightCategory} | Vis ${p.visibilityDisplay} | Wind ${p.windDir} @ ${p.windSpeedKt}kt${p.windGustKt ? ` G${p.windGustKt}` : ''} | ${p.summary}`;
+
+          card.appendChild(top);
+          card.appendChild(rawLine);
+          card.appendChild(sumLine);
+
+          if (p.windShear) {
+            const ws = document.createElement('div');
+            ws.className = 'font-mono text-[10px] font-bold rounded-lg px-2 py-1';
+            ws.style.background = 'var(--warn-bg)';
+            ws.style.color = 'var(--warn-ink)';
+            ws.textContent = p.windShear;
+            card.appendChild(ws);
+          }
+          tafPeriodsList.appendChild(card);
+        }
+      } else {
+        tafPeriodsList.innerHTML = '';
+        tafPeriodsWrap.classList.add('hidden');
+        if (tafWarnPill) tafWarnPill.classList.add('hidden');
+      }
+
+      if (fromUserAction) {
+        markLivePreviewOnce('chart107_lab');
+        trackEvent('metar_decode', `${res.reportType}:${res.station}:${res.flightCategory}`);
+        maybeTriggerGoldenToast('metar');
+      }
+    }
+
+    // ==================== MODE 4: AIRSPACE CHART ====================
+    function renderAirspace(codeRaw: string, fromUserAction = false) {
+      const normalized = String(codeRaw || 'B').toUpperCase().trim();
+      const spec = boot.airspaceSpecs[normalized] || boot.airspaceSpecs.B;
+      state.airspace = spec.code;
+
+      document.querySelectorAll<HTMLButtonElement>('[data-airspace-pick]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.airspacePick === spec.code);
+      });
+      document.querySelectorAll<SVGGElement>('[data-airspace-svg]').forEach((g) => {
+        const svgKey = (g.dataset.airspaceSvg || '').toUpperCase();
+        const active = svgKey === spec.code;
+        g.style.opacity = active ? '1' : '0.52';
+        g.style.filter = active ? 'drop-shadow(0 0 10px var(--accent-glow))' : 'none';
+      });
+
+      const swatch = document.getElementById('c107AirSwatch')!;
+      swatch.style.background = spec.color;
+      document.getElementById('c107AirSymbol')!.textContent = spec.lineStyle;
+      document.getElementById('c107AirTitle')!.textContent = spec.name;
+
+      const laancEl = document.getElementById('c107AirLaancBadge')!;
+      laancEl.textContent = spec.laanc;
+      laancEl.style.background = spec.laancRequired ? 'var(--warn-bg)' : 'var(--ok-bg)';
+      laancEl.style.color = spec.laancRequired ? 'var(--warn-ink)' : 'var(--ok-ink)';
+      laancEl.style.border = `1px solid ${spec.laancRequired ? 'var(--warn-border)' : 'var(--ok-border)'}`;
+
+      document.getElementById('c107AirFloor')!.textContent = spec.floor;
+      document.getElementById('c107AirCeiling')!.textContent = spec.ceiling;
+      document.getElementById('c107AirVfr')!.textContent = spec.vfrMinima;
+
+      const tipsEl = document.getElementById('c107AirTips')!;
+      tipsEl.innerHTML = '';
+      for (const tip of spec.tips) {
+        const li = document.createElement('li');
+        li.textContent = tip;
+        tipsEl.appendChild(li);
+      }
+
+      const guideLink = document.getElementById('c107AirGuideLink') as HTMLAnchorElement;
+      guideLink.setAttribute('href', spec.guideHref);
+      guideLink.textContent = `Read full Class ${spec.pillCode} chart breakdown`;
+
+      if (fromUserAction) {
+        markLivePreviewOnce('chart107_lab');
+        trackEvent('airspace_inspect', `class_${spec.code}`);
+      }
+    }
+
+    // ==================== UPGRADED CANVAS PNG EXPORTS (16:9 GAUGE + 6-DOMAIN BARS & 9:15 PIN) ====================
+    function downloadCanvasPng(canvas: HTMLCanvasElement, filename: string) {
+      const a = document.createElement('a');
+      a.download = filename;
+      a.href = canvas.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function exportScoreCard16x9() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 675;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Deep cockpit spatial aurora gradient backdrop
+      const grad = ctx.createLinearGradient(0, 0, 1200, 675);
+      grad.addColorStop(0, '#071122');
+      grad.addColorStop(0.55, '#0b2d4e');
+      grad.addColorStop(1, '#0c5261');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1200, 675);
+
+      // Luminous aurora orbs
+      const orb1 = ctx.createRadialGradient(210, 140, 20, 210, 140, 390);
+      orb1.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+      orb1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = orb1;
+      ctx.fillRect(0, 0, 1200, 675);
+
+      const orb2 = ctx.createRadialGradient(990, 520, 20, 990, 520, 410);
+      orb2.addColorStop(0, 'rgba(45, 212, 191, 0.32)');
+      orb2.addColorStop(1, 'rgba(45, 212, 191, 0)');
+      ctx.fillStyle = orb2;
+      ctx.fillRect(0, 0, 1200, 675);
+
+      // Frosted acrylic card container
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(56, 54, 1088, 567, 30);
+      ctx.fill();
+      ctx.stroke();
+
+      // Top specular highlight
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(86, 55);
+      ctx.lineTo(1114, 55);
+      ctx.stroke();
+
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = '700 20px "JetBrains Mono", monospace';
+      ctx.fillText('CHART107 | 2026 FAA PART 107 FLIGHT DECK', 100, 110);
+
+      if (state.mode === 'metar') {
+        const m = state.lastMetar;
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 52px "Outfit", sans-serif';
+        ctx.fillText(`${m.reportType} ${m.station}: ${m.flightCategory}`, 100, 192);
+        ctx.fillStyle = m.legalStatus === 'NO-GO' ? '#fca5a5' : m.legalStatus === 'CAUTION' ? '#fcd34d' : '#6ee7b7';
+        ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(m.verdictTitle, 100, 248);
+        ctx.fillStyle = 'rgba(240, 249, 255, 0.90)';
+        ctx.font = '500 20px "JetBrains Mono", monospace';
+        ctx.fillText(m.raw.slice(0, 74), 100, 316);
+        ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(
+          `Visibility: ${m.visibilityDisplay}   |   Max Drone Alt: ${m.maxLegalDroneFtAgl} ft AGL   |   Wind: ${m.windSpeedKt} kt`,
+          100,
+          388
+        );
+      } else {
+        const stats = computeActiveStats();
+        const hasScore = stats.total > 0;
+        const pct = hasScore ? stats.pct : 0;
+        const isReady = hasScore && pct >= 70;
+
+        // Left side: Circular Readiness Gauge
+        const cx = 236;
+        const cy = 310;
+        const radius = 118;
+
+        // Background track ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 22;
+        ctx.stroke();
+
+        // Active score arc
+        const sweep = (Math.max(4, pct) / 100) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + sweep);
+        ctx.strokeStyle = !hasScore ? '#67e8f9' : isReady ? '#34d399' : '#fbbf24';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Gauge center readout
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 62px "Outfit", sans-serif';
+        ctx.fillText(hasScore ? `${pct}%` : 'UAG', cx, cy + 12);
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.font = '600 18px "JetBrains Mono", monospace';
+        ctx.fillText(hasScore ? `${stats.correct} / ${stats.total} CORRECT` : '96-Q EXAM LAB', cx, cy + 44);
+
+        // Stamp pill below gauge: PSI READY or NEEDS DRILL
+        const stampText = !hasScore ? 'PASS = 70% (42/60)' : isReady ? 'PSI READY (>= 70%)' : 'NEEDS DRILL (< 70%)';
+        ctx.fillStyle = !hasScore
+          ? 'rgba(103, 232, 249, 0.20)'
+          : isReady
+            ? 'rgba(16, 185, 129, 0.26)'
+            : 'rgba(245, 158, 11, 0.26)';
+        ctx.strokeStyle = !hasScore ? '#67e8f9' : isReady ? '#34d399' : '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cx - 122, cy + 144, 244, 42, 21);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = !hasScore ? '#67e8f9' : isReady ? '#6ee7b7' : '#fde68a';
+        ctx.font = '700 17px "JetBrains Mono", monospace';
+        ctx.fillText(stampText, cx, cy + 171);
+
+        // Right side: 6-Domain ACS Bar Chart
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 32px "Outfit", sans-serif';
+        ctx.fillText('6-Domain FAA ACS Score Breakdown', 430, 178);
+        ctx.fillStyle = 'rgba(206, 232, 248, 0.82)';
+        ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(
+          hasScore
+            ? `Priority Study Focus: ${stats.weakTopicName}`
+            : 'Complete any Drill or Timed Mock to populate your live ACS chart',
+          430,
+          210
+        );
+
+        const bars = stats.domainScores.length
+          ? stats.domainScores
+          : boot.topics.map((t) => ({ name: t.shortName, correct: 0, total: 0, pct: 0 }));
+
+        let by = 256;
+        for (const d of bars.slice(0, 6)) {
+          ctx.fillStyle = 'rgba(240, 249, 255, 0.92)';
+          ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(d.name, 430, by);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = d.total === 0 ? 'rgba(206, 232, 248, 0.65)' : d.pct >= 70 ? '#6ee7b7' : '#fcd34d';
+          ctx.font = '700 16px "JetBrains Mono", monospace';
+          ctx.fillText(d.total > 0 ? `${d.correct}/${d.total} (${d.pct}%)` : '--', 1094, by);
+          ctx.textAlign = 'left';
+
+          // Bar track
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.beginPath();
+          ctx.roundRect(430, by + 10, 664, 14, 7);
+          ctx.fill();
+
+          // Bar fill
+          const fillW = d.total > 0 ? Math.max(12, Math.round((d.pct / 100) * 664)) : 0;
+          if (fillW > 0) {
+            ctx.fillStyle = d.pct >= 70 ? '#34d399' : '#fbbf24';
+            ctx.beginPath();
+            ctx.roundRect(430, by + 10, fillW, 14, 7);
+            ctx.fill();
+          }
+          by += 46;
+        }
+      }
+
+      // Footer strip
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.roundRect(100, 540, 248, 46, 23);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 22px "JetBrains Mono", monospace';
+      ctx.fillText('chart107.com', 138, 571);
+
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.78)';
+      ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('96 FAA ACS Drills · 12 CT-8080-2H Visuals · Live METAR & TAF Decoder', 372, 570);
+
+      downloadCanvasPng(canvas, 'chart107-score-card.png');
+      trackEvent('story_card_download', `16x9:${state.mode}`);
+      showStatusToast('Saved 16:9 Readiness Card PNG');
+      maybeTriggerGoldenToast('export');
+    }
+
+    function exportStudyPin9x15() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000;
+      canvas.height = 1500;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const grad = ctx.createLinearGradient(0, 0, 1000, 1500);
+      grad.addColorStop(0, '#e0f2fe');
+      grad.addColorStop(0.5, '#ccfbf1');
+      grad.addColorStop(1, '#dbeafe');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1000, 1500);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(60, 64, 880, 1372, 42);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0369a1';
+      ctx.font = '700 28px "JetBrains Mono", monospace';
+      ctx.fillText('2026 FAA PART 107 STUDY CARD', 112, 154);
+
+      ctx.fillStyle = '#0f1c2e';
+      ctx.font = '700 62px "Outfit", sans-serif';
+      ctx.fillText('10 Numbers That', 112, 246);
+      ctx.fillText('Win the UAG Exam', 112, 316);
+
+      const items = [
+        ['Max Takeoff Weight', '< 55 lbs (54.99 lbs max)'],
+        ['Max Altitude', '400 ft AGL (+400 ft over structure)'],
+        ['Max Groundspeed', '100 mph (87 knots)'],
+        ['Min Visibility', '3 Statute Miles (all classes)'],
+        ['Cloud Clearance', '500 ft below / 2,000 ft horiz'],
+        ['Night Strobe', 'Visible >= 3 Statute Miles'],
+        ['Alcohol Limit', '8 hrs + < 0.04% BAC'],
+        ['Accident Report', '10 days (injury or >$500 prop)'],
+        ['Dashed Magenta', 'Class E Surface (LAANC needed)'],
+        ['Faded Magenta', 'Class E 700 ft (Free Class G <400)'],
+      ];
+
+      let y = 410;
+      items.forEach(([k, v], idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? 'rgba(3, 105, 161, 0.08)' : 'rgba(15, 28, 46, 0.04)';
+        ctx.beginPath();
+        ctx.roundRect(108, y - 42, 784, 72, 18);
+        ctx.fill();
+
+        ctx.fillStyle = '#0369a1';
+        ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(k, 134, y);
+        ctx.fillStyle = '#0f1c2e';
+        ctx.font = '600 24px "JetBrains Mono", monospace';
+        ctx.fillText(v, 430, y);
+        y += 88;
+      });
+
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath();
+      ctx.roundRect(108, 1316, 784, 74, 37);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 28px "JetBrains Mono", monospace';
+      ctx.fillText('Practice Free Live METAR & Drills: chart107.com', 142, 1363);
+
+      downloadCanvasPng(canvas, 'chart107-part107-study-pin.png');
+      trackEvent('preview_download', 'study_pin_9x15');
+      showStatusToast('Saved 9:15 Study Pin PNG (1000x1500)');
+      maybeTriggerGoldenToast('export');
+    }
+
+    function downloadFullCramWithLiveStats() {
+      const stats = computeActiveStats();
+      const scoreLabel =
+        stats.total > 0
+          ? `${stats.pct}% (${stats.correct}/${stats.total} ${stats.source === 'mock' ? 'Timed Mock' : 'Practice Drill'} - ${stats.pct >= 70 ? 'PASS >= 70%' : 'NEEDS DRILL'})`
+          : undefined;
+      downloadPart107CramPdf({
+        mode: 'full',
+        scorePct: stats.total > 0 ? stats.pct : undefined,
+        scoreLabel,
+        weakTopic: stats.weakTopicName,
+        domainScores: stats.total > 0 ? stats.domainScores : undefined,
+        missedItems: stats.missedItems,
+      });
+      trackEvent('print_download', 'full_4page_cram_pdf');
+      showStatusToast('Downloaded 4-Page Personalized Cram PDF');
+    }
+
+    // ==================== EVENT WIRING ====================
+    document.getElementById('c107ChallengeStartBtn')?.addEventListener('click', () => {
+      document.getElementById('c107ChallengeBanner')?.classList.add('hidden');
+      setMode('mock');
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-lab-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.labMode as 'drill' | 'mock' | 'metar' | 'airspace';
+        if (m) setMode(m);
+      });
+    });
+
+    topicSelectEl.addEventListener('change', () => {
+      const nextVal = topicSelectEl.value || 'all';
+      if (nextVal === 'missed' && state.missedIds.length === 0) {
+        showStatusToast('Zero missed questions yet. Showing all domains.');
+        state.topic = 'all';
+        topicSelectEl.value = 'all';
+        state.drillIdx = 0;
+      } else if (nextVal === 'missed') {
+        enterMissedQueueMode();
+      } else {
+        state.topic = nextVal;
+        state.drillIdx = 0;
+      }
+      markLivePreviewOnce('chart107_lab');
+      renderDrill();
+      updateStatusBar();
+    });
+
+    document.getElementById('c107DrillPrev')!.addEventListener('click', () => {
+      state.drillIdx--;
+      renderDrill();
+    });
+    document.getElementById('c107DrillNext')!.addEventListener('click', () => {
+      state.drillIdx++;
+      renderDrill();
+    });
+    document.getElementById('c107DrillSkipFreeBtn')!.addEventListener('click', () => {
+      const list = getFilteredQuestions();
+      const nextFree = list.findIndex((q, i) => i > state.drillIdx && q.tier === 'free');
+      state.drillIdx = nextFree >= 0 ? nextFree : 0;
+      renderDrill();
+    });
+    document.getElementById('c107DrillUnlockBtn')!.addEventListener('click', () => openProModal('drill_lock_banner'));
+    document.getElementById('c107DrillReset')!.addEventListener('click', () => {
+      state.drillAnswers = {};
+      state.drillCountAnswered = 0;
+      state.missedIds = [];
+      state.missedQueue = [];
+      state.missedRetryAnswers = {};
+      state.drillIdx = 0;
+      for (const k of Object.keys(drillOptionOrders)) delete drillOptionOrders[k];
+      if (state.topic === 'missed') {
+        state.topic = 'all';
+        topicSelectEl.value = 'all';
+      }
+      saveProgress();
+      renderDrill();
+      updateStatusBar();
+      showStatusToast('Drill score and missed queue reset');
+    });
+
+    mockStartPauseBtn.addEventListener('click', toggleMockTimer);
+    mockNewSetBtn.addEventListener('click', () => resetMockDeck(true));
+    document.getElementById('c107MockFinish')!.addEventListener('click', () => gradeMockExam(false));
+    mockFlagBtn.addEventListener('click', () => {
+      const q = state.mockDeck[state.mockIdx];
+      if (!q) return;
+      state.mockFlags[q.id] = !state.mockFlags[q.id];
+      saveProgress();
+      renderMock();
+    });
+    document.getElementById('c107MockPrev')!.addEventListener('click', () => {
+      state.mockIdx = Math.max(0, state.mockIdx - 1);
+      saveProgress();
+      renderMock();
+    });
+    document.getElementById('c107MockNext')!.addEventListener('click', () => {
+      state.mockIdx = Math.min(state.mockDeck.length - 1, state.mockIdx + 1);
+      saveProgress();
+      renderMock();
+    });
+    document.getElementById('c107MockUnlockBtn')!.addEventListener('click', () => openProModal('mock_free_banner'));
+    document.getElementById('c107MockChallengeCopyBtn')!.addEventListener('click', async () => {
+      const summary = state.lastMockSummary || computeActiveStats();
+      const text = buildChallengeScoreText(summary);
+      const ok = await safeCopyText(text);
+      trackEvent('share_click', `challenge_scorecard:${summary.pct}`);
+      showStatusToast(ok ? 'Copied pilot challenge scorecard!' : 'Scorecard ready to share');
+    });
+    document.getElementById('c107MockDrillWeakBtn')!.addEventListener('click', (e) => {
+      const slug = (e.currentTarget as HTMLButtonElement).dataset.weakSlug || 'all';
+      if (slug === 'missed' && state.missedIds.length > 0) {
+        enterMissedQueueMode();
+        topicSelectEl.value = 'missed';
+      } else {
+        const fallbackSlug = slug === 'missed' ? 'all' : slug;
+        state.topic = fallbackSlug;
+        topicSelectEl.value = fallbackSlug;
+        state.drillIdx = 0;
+      }
+      setMode('drill');
+    });
+    document.getElementById('c107MockScoreCardBtn')!.addEventListener('click', exportScoreCard16x9);
+    document.getElementById('c107MockExportPdfBtn')!.addEventListener('click', () => {
+      if (state.unlocked) {
+        downloadFullCramWithLiveStats();
+      } else {
+        openProModal('mock_result_pdf');
+      }
+    });
+
+    metarForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      renderMetar(metarInput.value, true, false);
+    });
+    metarInput.addEventListener('input', () => {
+      renderMetar(metarInput.value, false, false);
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-metar-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.metarPreset || 0);
+        const preset = boot.metarPresets[idx];
+        if (preset) renderMetar(preset.raw, true, true);
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-taf-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.tafPreset || 0);
+        const preset = boot.tafPresets[idx];
+        if (preset) renderMetar(preset.raw, true, true);
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-airspace-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => renderAirspace(btn.dataset.airspacePick || 'B', true));
+    });
+    document.querySelectorAll<SVGGElement>('[data-airspace-svg]').forEach((g) => {
+      g.addEventListener('click', () => renderAirspace(g.dataset.airspaceSvg || 'B', true));
+      g.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          renderAirspace(g.dataset.airspaceSvg || 'B', true);
+        }
+      });
+    });
+
+    // Cockpit export & conversion buttons
+    document.getElementById('c107BtnScoreCard')!.addEventListener('click', exportScoreCard16x9);
+    document.getElementById('c107BtnStudyPin')!.addEventListener('click', exportStudyPin9x15);
+
+    const handleSamplePdf = () => {
+      downloadPart107CramPdf({ mode: 'sample' });
+      trackEvent('preview_download', 'sample_cram_pdf');
+      showStatusToast('Downloaded Free 1-Page Sample Cram PDF');
+      maybeTriggerGoldenToast('export');
+    };
+    document.getElementById('c107BtnSamplePdf')!.addEventListener('click', handleSamplePdf);
+    document.getElementById('c107ModalSamplePdf')!.addEventListener('click', handleSamplePdf);
+    document.getElementById('c107ProToastSample')!.addEventListener('click', handleSamplePdf);
+
+    document.getElementById('c107BtnFullPdf')!.addEventListener('click', () => {
+      if (state.unlocked) {
+        downloadFullCramWithLiveStats();
+      } else {
+        openProModal('cockpit_full_pdf');
+      }
+    });
+
+    document.getElementById('c107UnlockTrigger')?.addEventListener('click', () => openProModal('cockpit_unlock'));
+    document.getElementById('c107DockPassBtn')!.addEventListener('click', () => {
+      if (state.unlocked) {
+        downloadFullCramWithLiveStats();
+      } else {
+        openProModal('dock_pass');
+      }
+    });
+
+    function buildStatefulUrl(forEmbed: boolean): string {
+      const target = new URL('/', boot.siteUrl);
+      if (forEmbed) target.searchParams.set('embed', '1');
+      target.searchParams.set('mode', state.mode);
+      if (state.mode === 'drill') {
+        const list = getFilteredQuestions();
+        const curQ = list[state.drillIdx];
+        if (curQ) target.searchParams.set('q', curQ.id);
+        if (state.topic !== 'all') target.searchParams.set('topic', state.topic);
+      } else if (state.mode === 'mock') {
+        const stats = computeActiveStats();
+        if (stats.total > 0) target.searchParams.set('challenge', String(stats.pct));
+      } else if (state.mode === 'metar') {
+        target.searchParams.set('raw', state.metarRaw);
+      } else if (state.mode === 'airspace') {
+        target.searchParams.set('class', state.airspace);
+      }
+      return target.toString();
+    }
+
+    document.getElementById('c107BtnEmbed')!.addEventListener('click', async () => {
+      const embedUrl = buildStatefulUrl(true);
+      const attributionUrl = `${boot.siteUrl}/?r=embed`;
+      const snippet =
+        `<iframe src="${embedUrl}" width="100%" height="760" style="border:0;border-radius:20px;" loading="lazy" title="Chart107 FAA Part 107 Flight Deck"></iframe>\n` +
+        `<p style="font:12px/1.4 sans-serif;margin-top:6px;">Interactive FAA Part 107 Lab by <a href="${attributionUrl}" target="_blank" rel="noopener">Chart107.com</a></p>`;
+      const ok = await safeCopyText(snippet);
+      trackEvent('embed_copy', state.mode);
+      showStatusToast(ok ? 'Copied iframe embed + attribution snippet' : 'Embed snippet ready');
+    });
+
+    document.getElementById('c107BtnShare')!.addEventListener('click', async () => {
+      const urlText = buildStatefulUrl(false);
+      const isGradedMock = state.mode === 'mock' && state.mockGraded && state.lastMockSummary;
+      const shareCopy = isGradedMock
+        ? buildChallengeScoreText(state.lastMockSummary!)
+        : urlText;
+      try {
+        const parsed = new URL(urlText);
+        history.replaceState(null, '', parsed.pathname + parsed.search);
+      } catch {}
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'Chart107: 2026 FAA Part 107 Exam & METAR Lab',
+            text: isGradedMock
+              ? shareCopy
+              : 'Practice 96 FAA Part 107 questions, live METAR/TAF decoding, and sectional airspace classes.',
+            url: urlText,
+          });
+          trackEvent('share_click', state.mode);
+          return;
+        } catch {}
+      }
+      const copied = await safeCopyText(shareCopy);
+      trackEvent('share_click', state.mode);
+      showStatusToast(copied ? (isGradedMock ? 'Copied pilot challenge scorecard!' : 'Copied direct study link') : 'Link ready to share');
+    });
+
+    // Pro Toast & Modal Controls
+    document.getElementById('c107ProToastCta')!.addEventListener('click', () => openProModal('golden_toast'));
+    document.getElementById('c107ProToastClose')!.addEventListener('click', () => {
+      state.proToastDismissed = true;
+      proToastEl.classList.add('hidden');
+    });
+    document.getElementById('c107ModalClose')!.addEventListener('click', closeProModal);
+    proModalEl.addEventListener('click', (e) => {
+      if (e.target === proModalEl) closeProModal();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeProModal();
+    });
+
+    // Wire Live Checkout Link via @mf/core/client/checkout
+    wireCheckoutLink(checkoutAnchor, {
+      unconfiguredEl: checkoutUnconf,
+      fallbackUrl: 'https://chart107.com/pricing/',
+      getMeta: () => `chart107_pass:modal_cta:${state.mode}`,
+    });
+
+    // Inline Unlock Code Verification
+    const unlockForm = document.getElementById('c107UnlockForm') as HTMLFormElement;
+    const unlockInput = document.getElementById('c107UnlockInput') as HTMLInputElement;
+    const unlockMsg = document.getElementById('c107UnlockMsg')!;
+
+    async function applyUnlock(code: string, fromHash = false) {
+      unlockMsg.textContent = 'Verifying access...';
+      const res = await verifyUnlockCode(code);
+      if (res.ok && res.unlocked) {
+        state.unlocked = true;
+        safeStorageSet('local', '_unlocked', '1');
+        unlockMsg.style.color = 'var(--ok-ink)';
+        unlockMsg.textContent = '2026 Full Exam Pass unlocked! 96-Q bank, 60-Q PSI mock & 4-page PDF ready.';
+        trackEvent('unlock_success', fromHash ? 'hash' : 'modal');
+        resetMockDeck(false);
+        updateStatusBar();
+        renderDrill();
+        renderMock();
+        proToastEl.classList.add('hidden');
+        showStatusToast('2026 Full Exam Pass Unlocked');
+        window.setTimeout(closeProModal, 1100);
+      } else {
+        unlockMsg.style.color = 'var(--err-ink)';
+        unlockMsg.textContent = res.error || 'Code or email not found yet. Check your receipt email.';
+      }
+    }
+
+    unlockForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      applyUnlock(unlockInput.value, false);
+    });
+
+    // Auto-handle #unlock=CODE on page load
+    const hashCode = consumeHashUnlockCode();
+    if (hashCode) {
+      applyUnlock(hashCode, true);
+    }
+
+    // Boot initial UI state
+    if (state.topic === 'missed') {
+      if (state.missedIds.length === 0) {
+        state.topic = 'all';
+      } else {
+        enterMissedQueueMode();
+      }
+    }
+    topicSelectEl.value = state.topic;
+    updateStatusBar();
+    // If a graded mock was restored from localStorage, re-populate result DOM when user opens Mock
+    if (state.mockGraded && state.lastMockSummary) {
+      gradeMockExam(true);
+    }
+    setMode(state.mode);
+  }
+</script>

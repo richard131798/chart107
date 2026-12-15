@@ -1,0 +1,641 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { AIRSPACE_CLASSES, QUESTIONS, type AirspaceClassSpec } from '../../data/part107';
+import { CT8080_FIGURES } from '../../lib/ct8080-figures';
+
+export function getStaticPaths() {
+  return AIRSPACE_CLASSES.map((airspace) => ({
+    params: { slug: airspace.slug },
+    props: { airspace },
+  }));
+}
+
+interface Props {
+  airspace: AirspaceClassSpec;
+}
+
+const { airspace } = Astro.props;
+const pageTitle = airspace.metaTitle;
+const pageDesc = airspace.metaDesc;
+
+const siblings = AIRSPACE_CLASSES.filter((a) => a.slug !== airspace.slug);
+const skywatch = SITE.defaultAffiliates.find((a) => a.slug === 'skywatch');
+const pilotInstitute = SITE.defaultAffiliates.find((a) => a.slug === 'pilotinstitute');
+
+// STRICTLY FREE questions only (zero Pro leak!), prioritizing class-specific matches first
+const freeQuestions = QUESTIONS.filter((q) => q.tier === 'free');
+const directClassFree = freeQuestions.filter((q) => q.airspaceTags?.includes(airspace.code));
+const fallbackAirspaceFree = freeQuestions.filter(
+  (q) => q.topic === 'airspace-sectional-charts' && !directClassFree.some((d) => d.id === q.id)
+);
+const trapQuestions = [...directClassFree, ...fallbackAirspaceFree].slice(0, 3);
+
+const deepLinkClass = airspace.code === 'E' ? 'E-SFC' : airspace.code;
+
+const laancSteps =
+  airspace.code === 'G'
+    ? [
+        {
+          step: 'STEP 1 · CONFIRM UNCONTROLLED FLOOR',
+          detail: 'Verify on a current FAA VFR Sectional or UAS Facility Map that no Class B, C, D, or dashed magenta Class E touches the ground at your launch point.',
+        },
+        {
+          step: 'STEP 2 · CHECK TFRs & LOCAL LAUNCH RULES',
+          detail: 'Check FAA TFRs (stadiums, wildfires, VIP), active Military Training Routes (4-digit VR/IR below 1,500 ft AGL), and National Park ground-launch bans.',
+        },
+        {
+          step: 'STEP 3 · LAUNCH WITH ZERO ATC FILING',
+          detail: 'No LAANC or DroneZone airspace authorization is required. Maintain <= 400 ft AGL (or within 400 ft of a structure), >= 3 SM visibility, and yield to all manned aircraft.',
+        },
+      ]
+    : [
+        {
+          step: 'STEP 1 · CHECK UAS FACILITY MAP GRID',
+          detail: `Open an FAA-approved LAANC USS app (Aloft Air Control, AutoPylot, OpenSky) and inspect the published ceiling grid inside Class ${airspace.code}.`,
+        },
+        {
+          step: 'STEP 2 · SUBMIT LAANC (<60 SECONDS)',
+          detail: 'If your planned altitude is at or below the published non-zero grid ceiling, submit your flight polygon and time window for near-instant automated approval.',
+        },
+        {
+          step: 'STEP 3 · ZERO-GRID FALLBACK (DRONEZONE)',
+          detail: 'Inside a 0-foot grid or requesting above the published grid cap? File manual Further Coordination / FAA DroneZone airspace authorization well ahead of shoot day.',
+        },
+      ];
+
+const walkAwayMap: Record<AirspaceClassSpec['code'], string> = {
+  B: 'Walk away immediately if your site sits inside a 0-foot Class B runway approach grid without an approved FAA DroneZone authorization, or if visibility drops below 3 SM.',
+  C: 'Do not launch inside the 5 NM solid magenta surface core without active LAANC approval, and never assume a client verbal permission overrides §107.41 ATC rules.',
+  D: 'Walk away if your LAANC request fails inside a dashed blue ring and do NOT call the local control tower by phone for routine commercial permission.',
+  E: 'Do not launch inside a dashed magenta airport circle without authorization just because there is no control tower: §107.41 treats Class E surface areas identically to towered cores.',
+  G: 'Walk away even in uncontrolled Class G whenever an active TFR (stadium, wildfire, VIP), low overcast ceiling (< 500 ft AGL), or < 3 SM visibility makes the flight illegal.',
+};
+
+const articleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: airspace.name,
+  description: pageDesc,
+  url: `${SITE.url}/airspace/${airspace.slug}/`,
+  author: { '@type': 'Organization', name: SITE.name },
+  publisher: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Airspace Classes', item: `${SITE.url}/airspace/` },
+    { '@type': 'ListItem', position: 3, name: `Class ${airspace.code}`, item: `${SITE.url}/airspace/${airspace.slug}/` },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: airspace.faqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+
+const airspaceNextSteps = [
+  {
+    href: `/?mode=airspace&class=${deepLinkClass}`,
+    label: 'Interactive Cross-Section',
+    title: `Inspect Class ${airspace.code} in Flight Deck`,
+    desc: 'Compare surface cores, shelves, and LAANC requirements side by side.',
+  },
+  {
+    href: '/ct-8080-2h/',
+    label: 'Visual Supplement · 12 Plates',
+    title: 'FAA CT-8080-2H Sectional & SUA Figures',
+    desc: 'Review dashed vs faded magenta, [-26] ceilings, MTRs, and tower heights.',
+  },
+  {
+    href: '/pricing/',
+    label: `${SITE.priceDisplay} One-Time Pass`,
+    title: 'Unlock 96-Q Bank, 60-Q Mocks & 4-Page PDF',
+    desc: 'Includes Page 2 Class A-G & SUA Matrix plus personalized missed-question sheets.',
+  },
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  pageType="guide"
+  nextSteps={airspaceNextSteps}
+  jsonLd={[articleLd, breadcrumbLd, faqLd]}
+>
+  <section class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 space-y-10" data-track-sec="airspace_detail_hero">
+    <!-- Breadcrumb + Front-Loaded Regulatory Answer -->
+    <header class="space-y-4">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-xs" style="color: var(--ink-secondary);">
+        <a href="/" class="hover:underline" style="color: var(--accent);">Home</a>
+        <span>/</span>
+        <a href="/airspace/" class="hover:underline" style="color: var(--accent);">Airspace</a>
+        <span>/</span>
+        <span style="color: var(--ink-primary); font-weight: 600;">Class {airspace.code}</span>
+      </nav>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase text-white"
+          style={`background:${airspace.chartColor};`}
+        >
+          CLASS {airspace.code} · {airspace.chartLineStyle}
+        </span>
+        <span
+          class="rounded-full px-3 py-1 font-mono text-[11px] font-bold"
+          style={airspace.laancRequired
+            ? 'background: var(--err-bg); color: var(--err-ink);'
+            : 'background: var(--ok-bg); color: var(--ok-ink);'}
+        >
+          {airspace.code === 'E'
+            ? 'LAANC Required at Surface (Dashed Magenta Only)'
+            : airspace.laancRequired
+              ? 'LAANC / ATC Authorization Required (§107.41)'
+              : 'Uncontrolled: Zero ATC Auth Required'}
+        </span>
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight" style="color: var(--ink-primary);">
+        {airspace.name}: Part 107 Rules &amp; Chart Guide
+      </h1>
+
+      <!-- Front-Loaded 3-Line Regulatory Answer -->
+      <p class="text-sm sm:text-base leading-relaxed max-w-3xl font-medium" style="color: var(--ink-primary);">
+        {airspace.uniqueIntro}
+      </p>
+
+      <!-- Top Quick Stats + Primary Deep-Link CTA -->
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a
+          href={`/?mode=airspace&class=${deepLinkClass}`}
+          class="rounded-xl px-5 py-3 text-sm font-extrabold text-white hover:opacity-90"
+          style={`background:${airspace.chartColor};`}
+        >
+          Open Class {airspace.code} in Interactive Chart →
+        </a>
+        <a
+          href="/?mode=drill&topic=airspace-sectional-charts"
+          class="glass-pill-btn rounded-xl px-4 py-3 font-mono text-xs font-bold"
+          style="color: var(--ink-primary);"
+        >
+          Drill Sectional Chart Questions →
+        </a>
+      </div>
+    </header>
+
+    <!-- Specs Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-track-sec="airspace_specs_bar">
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Typical Floor</div>
+        <div class="text-xs sm:text-sm font-extrabold mt-1" style="color: var(--ink-primary);">{airspace.typicalFloor}</div>
+      </div>
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Typical Ceiling</div>
+        <div class="text-xs sm:text-sm font-extrabold mt-1" style="color: var(--ink-primary);">{airspace.typicalCeiling}</div>
+      </div>
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Part 107 Visibility</div>
+        <div class="text-xs sm:text-sm font-extrabold mt-1" style="color: var(--ink-primary);">&gt;= 3 Statute Miles</div>
+      </div>
+      <div class="glass-island-strong rounded-xl p-4" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <div class="font-mono text-[10px] uppercase font-bold" style="color: var(--ink-secondary);">Cloud Clearance</div>
+        <div class="text-xs sm:text-sm font-extrabold mt-1" style="color: var(--ink-primary);">500 ft Below / 2,000 ft H</div>
+      </div>
+    </div>
+
+    <!-- Custom Inline SVG Sectional Elevation Schematic -->
+    <section
+      class="glass-island-strong rounded-2xl p-5 sm:p-6 space-y-3"
+      style="background: var(--surface-glass); border-color: var(--border-glass);"
+      data-track-sec="airspace_svg_schematic"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg sm:text-xl font-extrabold" style="color: var(--ink-primary);">
+          Class {airspace.code} Vertical Cross-Section Schematic
+        </h2>
+        <span class="font-mono text-[11px] font-bold" style="color: var(--accent);">
+          {airspace.chartLineStyle}
+        </span>
+      </div>
+
+      <div class="rounded-xl overflow-hidden border" style="background:#0b1320;border-color:rgba(148,163,184,0.22);">
+        <svg
+          viewBox="0 0 760 250"
+          role="img"
+          aria-label={`Class ${airspace.code} vertical elevation profile diagram for Part 107 drone pilots`}
+          class="w-full h-auto block"
+        >
+          <line x1="60" y1="40" x2="730" y2="40" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4" />
+          <line x1="60" y1="95" x2="730" y2="95" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4" />
+          <line x1="60" y1="150" x2="730" y2="150" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 4" />
+          <line x1="60" y1="205" x2="730" y2="205" stroke="#334155" stroke-width="2" />
+
+          <text x="14" y="44" fill="#94a3b8" font-family="monospace" font-size="10">10,000 ft</text>
+          <text x="14" y="99" fill="#94a3b8" font-family="monospace" font-size="10">4,000 ft</text>
+          <text x="14" y="154" fill="#94a3b8" font-family="monospace" font-size="10">1,200 ft</text>
+          <text x="14" y="208" fill="#cbd5e1" font-family="monospace" font-size="10" font-weight="700">SURFACE</text>
+
+          <rect x="60" y="185" width="670" height="20" fill="rgba(16,185,129,0.16)" />
+          <line x1="60" y1="185" x2="730" y2="185" stroke="#10b981" stroke-width="1.2" stroke-dasharray="3 3" />
+          <text x="615" y="198" fill="#6ee7b7" font-family="monospace" font-size="9.5" font-weight="700">400 FT AGL DRONE ZONE</text>
+
+          {airspace.code === 'B' && (
+            <g>
+              <polygon
+                points="120,40 640,40 640,95 540,95 540,145 455,145 455,205 305,205 305,145 220,145 220,95 120,95"
+                fill="rgba(29,78,216,0.28)"
+                stroke="#3b82f6"
+                stroke-width="2.5"
+              />
+              <text x="380" y="72" text-anchor="middle" fill="#dbeafe" font-family="monospace" font-size="13" font-weight="700">CLASS B (100/SFC CORE · SOLID BLUE)</text>
+              <text x="380" y="176" text-anchor="middle" fill="#fca5a5" font-family="monospace" font-size="10" font-weight="700">SFC CORE: LAANC REQUIRED</text>
+              <text x="170" y="176" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="10">Under Shelf: Class G</text>
+              <text x="590" y="176" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="10">Under Shelf: Class G</text>
+              <rect x="364" y="201" width="32" height="6" fill="#f8fafc" />
+              <text x="380" y="226" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="10">MAJOR HUB RUNWAY</text>
+            </g>
+          )}
+
+          {airspace.code === 'C' && (
+            <g>
+              <polygon
+                points="170,95 590,95 590,150 470,150 470,205 290,205 290,150 170,150"
+                fill="rgba(190,24,93,0.28)"
+                stroke="#ec4899"
+                stroke-width="2.5"
+              />
+              <text x="380" y="126" text-anchor="middle" fill="#fce7f3" font-family="monospace" font-size="12.5" font-weight="700">CLASS C · 4,000 FT AGL CEILING (SOLID MAGENTA)</text>
+              <text x="380" y="176" text-anchor="middle" fill="#fca5a5" font-family="monospace" font-size="10" font-weight="700">5 NM SFC CORE: LAANC REQUIRED</text>
+              <text x="225" y="176" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="9.5">10 NM Shelf (1,200 ft)</text>
+              <text x="535" y="176" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="9.5">Below Shelf = Class G</text>
+              <rect x="364" y="201" width="32" height="6" fill="#f8fafc" />
+              <text x="380" y="226" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="10">MID-SIZE HUB (5 NM / 10 NM)</text>
+            </g>
+          )}
+
+          {airspace.code === 'D' && (
+            <g>
+              <rect
+                x="260"
+                y="112"
+                width="240"
+                height="93"
+                fill="rgba(2,132,199,0.26)"
+                stroke="#38bdf8"
+                stroke-width="2.5"
+                stroke-dasharray="9 6"
+              />
+              <text x="380" y="142" text-anchor="middle" fill="#e0f2fe" font-family="monospace" font-size="12.5" font-weight="700">CLASS D · [25] = 2,500 FT MSL</text>
+              <text x="380" y="166" text-anchor="middle" fill="#fca5a5" font-family="monospace" font-size="10" font-weight="700">~4 NM DASHED BLUE · LAANC REQUIRED</text>
+              <rect x="364" y="201" width="32" height="6" fill="#f8fafc" />
+              <text x="380" y="226" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="10">CONTROL TOWER AIRPORT (CHECK * PART-TIME HOURS)</text>
+            </g>
+          )}
+
+          {airspace.code === 'E' && (
+            <g>
+              <rect
+                x="110"
+                y="65"
+                width="240"
+                height="140"
+                fill="rgba(162,28,175,0.28)"
+                stroke="#e879f9"
+                stroke-width="2.5"
+                stroke-dasharray="9 6"
+              />
+              <text x="230" y="110" text-anchor="middle" fill="#fae8ff" font-family="monospace" font-size="11.5" font-weight="700">DASHED MAGENTA</text>
+              <text x="230" y="132" text-anchor="middle" fill="#fca5a5" font-family="monospace" font-size="10" font-weight="700">CLASS E TO SURFACE</text>
+              <text x="230" y="152" text-anchor="middle" fill="#fca5a5" font-family="monospace" font-size="10">LAANC REQUIRED</text>
+
+              <rect
+                x="410"
+                y="65"
+                width="250"
+                height="100"
+                fill="rgba(162,28,175,0.18)"
+                stroke="#c026d3"
+                stroke-width="4"
+                stroke-opacity="0.55"
+              />
+              <text x="535" y="110" text-anchor="middle" fill="#fae8ff" font-family="monospace" font-size="11.5" font-weight="700">FADED MAGENTA VIGNETTE</text>
+              <text x="535" y="132" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="10">CLASS E STARTS AT 700 FT AGL</text>
+              <text x="535" y="180" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="10" font-weight="700">0-699 FT = CLASS G (NO AUTH)</text>
+              <text x="380" y="226" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="10">SIDE-BY-SIDE COMPARISON: ONLY SURFACE CLASS E NEEDS §107.41 AUTH</text>
+            </g>
+          )}
+
+          {airspace.code === 'G' && (
+            <g>
+              <rect x="90" y="65" width="600" height="85" fill="rgba(162,28,175,0.14)" stroke="#a21caf" stroke-width="1.5" stroke-dasharray="5 5" />
+              <text x="390" y="110" text-anchor="middle" fill="#e9d5ff" font-family="monospace" font-size="11.5" font-weight="700">OVERLYING CLASS E (STARTS AT 700 FT OR 1,200 FT AGL)</text>
+              <rect x="90" y="150" width="600" height="55" fill="rgba(5,150,105,0.24)" stroke="#10b981" stroke-width="2" />
+              <text x="330" y="176" text-anchor="middle" fill="#d1fae5" font-family="monospace" font-size="12" font-weight="700">CLASS G UNCONTROLLED (ZERO ATC AUTH NEEDED)</text>
+              <rect x="520" y="165" width="12" height="40" fill="#f8fafc" />
+              <circle cx="526" cy="155" r="18" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 3" />
+              <text x="580" y="172" fill="#7dd3fc" font-family="monospace" font-size="9">+400 ft above</text>
+              <text x="580" y="182" fill="#7dd3fc" font-family="monospace" font-size="9">structure OK</text>
+              <text x="380" y="226" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="10">OBEY 400 FT AGL, 3 SM VISIBILITY, TFRs &amp; YIELD TO MANNED AIRCRAFT</text>
+            </g>
+          )}
+        </svg>
+      </div>
+    </section>
+
+    <!-- Chart Identification & Part 107 Rules Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5" data-track-sec="airspace_rules_grid">
+      <div class="glass-island-strong rounded-2xl p-6 space-y-3" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <h2 class="text-lg font-extrabold" style="color: var(--ink-primary);">
+          How to Spot Class {airspace.code} on a Sectional Chart
+        </h2>
+        <ul class="space-y-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">
+          {airspace.identificationTips.map((tip) => (
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--accent);">✓</span>
+              <span>{tip}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="glass-island-strong rounded-2xl p-6 space-y-3" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <h2 class="text-lg font-extrabold" style="color: var(--ink-primary);">
+          Part 107 Operating Rules in Class {airspace.code}
+        </h2>
+        <ul class="space-y-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">
+          {airspace.part107Rules.map((rule) => (
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono font-bold mt-0.5" style="color: var(--accent);">•</span>
+              <span>{rule}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    <!-- Class Summary Comparison Table (boosts scannability & E-E-A-T depth) -->
+    <section class="space-y-3" data-track-sec="airspace_comparison_summary">
+      <h2 class="text-lg sm:text-xl font-extrabold" style="color: var(--ink-primary);">
+        Class {airspace.code} vs Adjacent FAA Airspace Classes
+      </h2>
+      <div class="glass-island-strong overflow-x-auto rounded-2xl" style="background: var(--surface-glass); border-color: var(--border-glass);">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b" style="border-color: var(--divider); color: var(--ink-primary);">
+              <th class="px-4 py-3 font-bold">Class</th>
+              <th class="px-4 py-3 font-bold">Chart Symbol</th>
+              <th class="px-4 py-3 font-bold">Typical Floor / Ceiling</th>
+              <th class="px-4 py-3 font-bold">LAANC / Auth (§107.41)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" style="border-color: var(--divider); color: var(--ink-secondary);">
+            {AIRSPACE_CLASSES.map((row) => (
+              <tr style={row.code === airspace.code ? 'background: var(--accent-soft);' : ''}>
+                <td class="px-4 py-3 font-extrabold whitespace-nowrap" style="color: var(--ink-primary);">
+                  Class {row.code}{row.code === airspace.code ? ' (This Page)' : ''}
+                </td>
+                <td class="px-4 py-3 font-medium" style="color: var(--ink-primary);">{row.chartLineStyle}</td>
+                <td class="px-4 py-3 text-xs">{row.typicalFloor} to {row.typicalCeiling}</td>
+                <td class="px-4 py-3 font-mono text-xs font-bold" style={row.laancRequired ? 'color: var(--err-ink);' : 'color: var(--ok-ink);'}>
+                  {row.code === 'E' ? 'Dashed Surface Only' : row.laancRequired ? 'Required' : 'None Required'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LAANC Authorization Workflow -->
+    <section
+      class="glass-island-strong rounded-2xl p-6 space-y-4"
+      style="background: var(--surface-glass); border-color: var(--border-glass);"
+      data-track-sec="airspace_laanc_workflow"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg sm:text-xl font-extrabold" style="color: var(--ink-primary);">
+          {airspace.code === 'G'
+            ? '3-Step Class G Preflight Verification Workflow'
+            : `3-Step Class ${airspace.code} LAANC & DroneZone Workflow`}
+        </h2>
+        <a href="/compare/laanc-vs-dronezone-waiver/" class="font-mono text-xs font-bold hover:underline" style="color: var(--accent);">
+          LAANC vs DroneZone Guide →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {laancSteps.map((s) => (
+          <div class="rounded-xl p-4 border space-y-1.5" style="background: var(--glass-bg); border-color: var(--divider);">
+            <div class="font-mono text-[11px] font-bold" style="color: var(--accent);">{s.step}</div>
+            <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">{s.detail}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Part 107 Trap Exam Questions (Strictly FREE, Class-Specific) -->
+    <section class="space-y-4" data-track-sec="airspace_trap_questions">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <div class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            WORKED FREE EXAM QUESTIONS (CLASS {airspace.code})
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+            Practice Class {airspace.code} &amp; Sectional Chart Questions
+          </h2>
+        </div>
+        <a href={`/?mode=airspace&class=${deepLinkClass}`} class="font-mono text-xs font-bold hover:underline" style="color: var(--accent);">
+          Open Class {airspace.code} in Interactive Chart →
+        </a>
+      </div>
+
+      <div class="space-y-4">
+        {trapQuestions.map((q, idx) => {
+          const fig = q.figureId ? CT8080_FIGURES[q.figureId] : null;
+          return (
+            <div class="glass-island-strong rounded-2xl p-5 sm:p-6 space-y-3" style="background: var(--surface-glass); border-color: var(--border-glass);">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold uppercase" style="color: var(--accent);">
+                  Exam Question #{idx + 1} · {q.cfrRef}
+                </span>
+                <span class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded" style="background: var(--ok-bg); color: var(--ok-ink);">
+                  Free Drill Bank
+                </span>
+              </div>
+              {fig && (
+                <div class="c107-figure-wrap rounded-xl overflow-hidden border" style="border-color: var(--divider); background: var(--input-bg);">
+                  <div class="px-3 py-1 font-mono text-[10px] font-bold uppercase border-b" style="color: var(--accent); border-color: var(--divider);">
+                    {fig.caption}
+                  </div>
+                  <div class="p-2 max-w-lg mx-auto c107-figure-stage" set:html={fig.svg} />
+                </div>
+              )}
+              <p class="text-sm sm:text-base font-bold leading-snug" style="color: var(--ink-primary);">
+                {q.question}
+              </p>
+              <ol class="space-y-1.5 text-xs sm:text-sm" style="color: var(--ink-secondary);">
+                {q.options.map((opt, oi) => (
+                  <li class="rounded-lg px-3 py-2 border" style="background: var(--glass-bg); border-color: var(--divider);">
+                    <span class="font-mono font-bold mr-2" style="color: var(--ink-primary);">
+                      {String.fromCharCode(65 + oi)}.
+                    </span>
+                    {opt}
+                  </li>
+                ))}
+              </ol>
+              <details class="rounded-xl p-3.5 border" style="background: var(--ok-bg); border-color: var(--ok-border);">
+                <summary class="cursor-pointer font-mono text-xs font-bold" style="color: var(--ok-ink);">
+                  Reveal Official Answer &amp; Explanation
+                </summary>
+                <p class="mt-2 text-xs sm:text-sm leading-relaxed" style="color: var(--ink-primary);">
+                  <strong>Correct Answer: {String.fromCharCode(65 + q.correctIndex)} ({q.options[q.correctIndex]}).</strong> {q.explanation}
+                </p>
+              </details>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+
+    <!-- When to Walk Away / Do Not Fly Here -->
+    <section
+      class="glass-island-strong rounded-2xl p-6 space-y-2.5"
+      style="background: var(--err-bg); border: 1px solid var(--err-border);"
+      data-track-sec="airspace_walk_away"
+    >
+      <div class="font-mono text-xs font-bold uppercase tracking-wider" style="color: var(--err-ink);">
+        When to Walk Away / Do Not Fly Here
+      </div>
+      <p class="text-sm font-semibold leading-relaxed" style="color: var(--ink-primary);">
+        {walkAwayMap[airspace.code]}
+      </p>
+      <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-secondary);">
+        {airspace.whoShouldSkip}
+      </p>
+    </section>
+
+    <!-- Contextual Conversion Grid: Primary $29 Exam Pass + Secondary Aviation Partners -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4" data-track-sec="airspace_partners">
+      <div
+        class="glass-island-strong rounded-2xl p-5 flex flex-col justify-between gap-3"
+        style="background: var(--accent-soft); border: 1.5px solid var(--accent);"
+      >
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full" style="background: var(--accent); color: var(--accent-ink);">2026 Exam Pass</span>
+            <span class="font-mono text-[11px] font-bold" style="color: var(--ink-primary);">{SITE.priceDisplay} once</span>
+          </div>
+          <h3 class="text-base font-extrabold" style="color: var(--ink-primary);">Chart107 Full Exam Pass</h3>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            Unlock all 96 ACS questions, 12 CT-8080-2H sectional visuals, unlimited 60-Q timed PSI mocks, and the 4-page Cram PDF with 14-day refund guarantee.
+          </p>
+        </div>
+        <a
+          href="/pricing/"
+          class="ui-btn-primary spring-press block text-center rounded-xl px-4 py-2.5 text-xs font-extrabold"
+        >
+          Unlock {SITE.priceDisplay} Exam Pass →
+        </a>
+      </div>
+
+      {skywatch && (
+        <div class="glass-island-strong rounded-2xl p-5 flex flex-col justify-between gap-3" style="background: var(--surface-glass); border-color: var(--border-glass);">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent);">{skywatch.badge}</span>
+              <span class="font-mono text-[11px]" style="color: var(--ink-secondary);">{skywatch.priceHint}</span>
+            </div>
+            <h3 class="text-base font-extrabold" style="color: var(--ink-primary);">{skywatch.name}</h3>
+            <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">{skywatch.desc}</p>
+          </div>
+          <div class="space-y-2">
+            <a
+              href="/api/go?p=skywatch&pos=airspace_page"
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="glass-pill-btn spring-press block text-center rounded-xl px-4 py-2.5 text-xs font-bold"
+            >
+              {skywatch.ctaLabel}
+            </a>
+            <p class="text-[10px]" style="color: var(--ink-muted);">
+              FTC Disclosure: Partner link (no extra cost to you).
+            </p>
+          </div>
+        </div>
+      )}
+
+      {pilotInstitute && (
+        <div class="glass-island-strong rounded-2xl p-5 flex flex-col justify-between gap-3" style="background: var(--surface-glass); border-color: var(--border-glass);">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent);">{pilotInstitute.badge}</span>
+              <span class="font-mono text-[11px]" style="color: var(--ink-secondary);">{pilotInstitute.priceHint}</span>
+            </div>
+            <h3 class="text-base font-extrabold" style="color: var(--ink-primary);">{pilotInstitute.name}</h3>
+            <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">{pilotInstitute.desc}</p>
+          </div>
+          <div class="space-y-2">
+            <a
+              href="/api/go?p=pilotinstitute&pos=airspace_page"
+              rel="sponsored nofollow noopener"
+              target="_blank"
+              class="glass-pill-btn spring-press block text-center rounded-xl px-4 py-2.5 text-xs font-bold"
+            >
+              {pilotInstitute.ctaLabel}
+            </a>
+            <p class="text-[10px]" style="color: var(--ink-muted);">
+              FTC Disclosure: Partner link (no extra cost to you).
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
+
+    <!-- Sibling Airspace Cross-Links -->
+    <section class="space-y-3" data-track-sec="airspace_siblings">
+      <h2 class="text-lg sm:text-xl font-extrabold" style="color: var(--ink-primary);">
+        Compare Other FAA Airspace Classes
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {siblings.map((sib) => (
+          <a
+            href={`/airspace/${sib.slug}/`}
+            class="glass-island rounded-xl p-4 block hover:opacity-90 transition"
+          >
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-2.5 w-2.5 rounded-full" style={`background:${sib.chartColor};`}></span>
+              <span class="font-mono text-xs font-extrabold" style="color: var(--ink-primary);">Class {sib.code}</span>
+            </div>
+            <div class="text-xs mt-1 font-medium" style="color: var(--ink-secondary);">{sib.chartLineStyle}</div>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="space-y-3" data-track-sec="airspace_detail_faq">
+      <h2 class="text-xl sm:text-2xl font-extrabold" style="color: var(--ink-primary);">
+        Class {airspace.code} FAQ
+      </h2>
+      <div class="space-y-2.5">
+        {airspace.faqs.map((faq) => (
+          <details class="glass-island rounded-xl p-5" open>
+            <summary class="cursor-pointer font-bold text-sm sm:text-base list-none flex items-center justify-between gap-2" style="color: var(--ink-primary);">
+              <span>{faq.q}</span>
+              <span class="font-mono text-xs" style="color: var(--accent);">+</span>
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--ink-secondary);">{faq.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </section>
+</BaseLayout>

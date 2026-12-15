@@ -1,0 +1,205 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { BRIEFINGS, COMPARISONS, TOPICS } from '../../data/part107';
+
+const title = 'FAA Part 107 Study Briefings (2026) | Chart107';
+const description =
+  'Exam-ready FAA Part 107 study briefings: 60-second METAR decoding, 12 sectional chart symbols, PSI exam-day checklist, load factor math, Remote ID, and drone COI.';
+const canonical = `${SITE.url}/briefings/`;
+
+const collectionLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'FAA Part 107 Study Briefings & Exam Guides',
+  description,
+  url: canonical,
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: BRIEFINGS.length,
+    itemListElement: BRIEFINGS.map((b, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: b.title,
+      url: `${SITE.url}/briefings/${b.slug}/`,
+    })),
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Briefings', item: canonical },
+  ],
+};
+
+const hubFaqs = [
+  {
+    q: 'Are these Part 107 briefings updated for 2026 FAA rules?',
+    a: 'Yes. Every briefing reflects current 14 CFR Part 107 and 14 CFR Part 89 rules, including 3 SM night anti-collision lighting, mandatory Remote ID broadcasting, Category 1-4 Operations Over People, and the $175 PSI exam workflow.',
+  },
+  {
+    q: 'In what order should I read the 6 briefings before my PSI exam?',
+    a: 'Start with METAR decoding and the 12 Sectional Chart symbols (the two highest failure areas), then review Density Altitude/Load Factor, Remote ID & Night Ops, the PSI Exam Day Checklist, and Commercial Insurance after passing.',
+  },
+];
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: hubFaqs.map((f) => ({
+    '@type': 'Question',
+    name: f.q,
+    acceptedAnswer: { '@type': 'Answer', text: f.a },
+  })),
+};
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  canonical={canonical}
+  pageType="briefings_hub"
+  jsonLd={[collectionLd, breadcrumbLd, faqLd]}
+>
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-12">
+    <header class="hud-glass rounded-3xl p-6 sm:p-9 space-y-5" data-track-sec="briefings_hub_hero">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+        <a href="/" class="hover:underline" style="color: var(--muted);">Flight Deck</a>
+        <span style="color: var(--border);">/</span>
+        <span style="color: var(--accent);">Briefings</span>
+      </nav>
+
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div class="space-y-3 max-w-3xl">
+          <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08]" style="color: var(--ink);">
+            FAA Part 107 Flight Briefings &amp; Cram Guides
+          </h1>
+          <p class="text-sm sm:text-base leading-relaxed" style="color: var(--muted);">
+            Concise, citation-backed technical briefings covering the exact numeric thresholds, chart legends, METAR formulas, and PSI procedures tested on the 2026 FAA Unmanned Aircraft General (UAG) exam.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5 shrink-0">
+          <a
+            href="/?mode=metar"
+            class="ui-btn-primary spring-press inline-flex items-center justify-center px-5 py-3 text-xs font-mono font-semibold uppercase tracking-wider"
+          >
+            Open METAR Lab &rarr;
+          </a>
+          <a
+            href="/?mode=drill"
+            class="spring-press inline-flex items-center justify-center px-4 py-3 rounded-xl text-xs font-mono font-semibold uppercase tracking-wider"
+            style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+          >
+            Free Exam Drill &rarr;
+          </a>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5 pt-1 font-mono text-[11px]" style="color: var(--muted);">
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {BRIEFINGS.length} Technical Briefings
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {TOPICS.length} ACS Topic Guides
+        </span>
+        <span class="px-3 py-1 rounded-full" style="background: var(--surface-alt); border: 1px solid var(--border);">
+          {COMPARISONS.length} Side-by-Side Comparisons
+        </span>
+      </div>
+    </header>
+
+    <!-- Quick-Scan Study Briefing Summary Table -->
+    <section class="space-y-3" data-track-sec="briefings_hub_table">
+      <h2 class="text-xl sm:text-2xl font-bold" style="color: var(--ink);">
+        2026 Part 107 Briefing Quick-Reference Index
+      </h2>
+      <div class="hud-glass rounded-2xl overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse min-w-[580px]">
+          <thead>
+            <tr style="background: var(--surface-alt); border-bottom: 1px solid var(--border); color: var(--muted);">
+              <th class="px-4 py-3 font-mono text-[11px] uppercase">Briefing</th>
+              <th class="px-4 py-3 font-mono text-[11px] uppercase">Domain</th>
+              <th class="px-4 py-3 font-mono text-[11px] uppercase">Core Exam Takeaway</th>
+              <th class="px-4 py-3 font-mono text-[11px] uppercase whitespace-nowrap">Time</th>
+            </tr>
+          </thead>
+          <tbody style="color: var(--muted);">
+            {BRIEFINGS.map((b) => (
+              <tr style="border-bottom: 1px solid var(--border);">
+                <td class="px-4 py-3 font-bold" style="color: var(--ink);">
+                  <a href={`/briefings/${b.slug}/`} class="hover:underline" style="color: var(--accent);">{b.title}</a>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{b.category}</td>
+                <td class="px-4 py-3 text-xs leading-relaxed">{b.tldr}</td>
+                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{b.readMin} min</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-track-sec="briefings_hub_grid">
+      {BRIEFINGS.map((note, idx) => (
+        <article class="hud-glass rounded-2xl p-6 flex flex-col justify-between gap-5 transition hover:translate-y-[-2px]">
+          <div class="space-y-3.5">
+            <div class="flex items-center justify-between gap-2 font-mono text-[11px]">
+              <span
+                class="px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider"
+                style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+              >
+                {note.category}
+              </span>
+              <span style="color: var(--muted);">
+                0{idx + 1} &middot; {note.readMin} min read
+              </span>
+            </div>
+
+            <h2 class="text-xl font-bold leading-snug" style="color: var(--ink);">
+              <a href={`/briefings/${note.slug}/`} class="hover:underline">
+                {note.title}
+              </a>
+            </h2>
+
+            <p class="text-sm leading-relaxed" style="color: var(--muted);">
+              {note.tldr}
+            </p>
+          </div>
+
+          <div class="pt-3 flex items-center justify-between gap-3" style="border-top: 1px solid var(--border);">
+            <a
+              href={`/briefings/${note.slug}/`}
+              class="font-mono text-xs font-bold uppercase tracking-wider hover:underline"
+              style="color: var(--accent);"
+            >
+              Read Briefing &rarr;
+            </a>
+            <a
+              href={note.studioHref}
+              class="font-mono text-[11px] hover:underline"
+              style="color: var(--muted);"
+            >
+              Practice Tool &rarr;
+            </a>
+          </div>
+        </article>
+      ))}
+    </section>
+
+    <section class="hud-glass rounded-3xl p-6 sm:p-8 space-y-5" data-track-sec="briefings_hub_faq">
+      <h2 class="text-2xl font-bold" style="color: var(--ink);">Briefing Study Path FAQs</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {hubFaqs.map((faq) => (
+          <div class="rounded-2xl p-5 space-y-2" style="background: var(--surface-alt); border: 1px solid var(--border);">
+            <h3 class="text-sm font-bold" style="color: var(--ink);">{faq.q}</h3>
+            <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--muted);">{faq.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,41 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TermsOfService from '@mf/core/legal/TermsOfService.astro';
+import { SITE } from '../config/site';
+
+const canonical = `${SITE.url}/terms/`;
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Terms of Service', item: canonical },
+  ],
+};
+---
+<BaseLayout
+  title={`Terms of Service | ${SITE.name}`}
+  description={`Terms of Service for ${SITE.name} (${SITE.domain}): $29 Exam Pass one-time license, 14-day refund rules, FAA study disclaimer, and read-only MCP fair use.`}
+  canonical={canonical}
+  pageType="terms"
+  jsonLd={[breadcrumbLd]}
+>
+  <TermsOfService site={SITE} />
+  <section class="mx-auto max-w-3xl px-4 pb-14 sm:px-6">
+    <div
+      class="hud-glass rounded-2xl p-6 space-y-2.5 text-sm leading-relaxed"
+      style="color: var(--muted);"
+    >
+      <h2 class="text-base font-bold" style="color: var(--ink);">
+        8. FAA Independent Study &amp; Preflight Responsibility Notice
+      </h2>
+      <p>
+        {SITE.name} ({SITE.domain}) is an independent educational study simulator and METAR/airspace reference tool. {SITE.name} is not affiliated with or endorsed by the Federal Aviation Administration (FAA), the US Department of Transportation, or PSI Services LLC.
+      </p>
+      <p>
+        Before conducting any real unmanned aircraft flight, the Remote Pilot in Command (RPIC) remains solely responsible for checking official FAA NOTAMs, Temporary Flight Restrictions (TFRs), LAANC/DroneZone airspace approvals, current 14 CFR Part 107 / Part 89 regulations, and official aviation weather briefings. Questions may be sent to{' '}
+        <a href={`mailto:${SITE.email}`} class="font-semibold underline" style="color: var(--accent);">{SITE.email}</a>.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

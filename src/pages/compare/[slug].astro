@@ -1,0 +1,482 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE } from '../../config/site';
+import { COMPARISONS, type ComparisonSpec } from '../../data/part107';
+
+export function getStaticPaths() {
+  return COMPARISONS.map((comp) => ({
+    params: { slug: comp.slug },
+    props: { comp },
+  }));
+}
+
+interface Props {
+  comp: ComparisonSpec;
+}
+
+const { comp } = Astro.props;
+const canonical = `${SITE.url}/compare/${comp.slug}/`;
+
+const safeTitle = comp.metaTitle.length > 55 ? comp.metaTitle.slice(0, 55).trim() : comp.metaTitle;
+
+interface SkipProfile {
+  skipLeft: string;
+  skipRight: string;
+  deckHref: string;
+  deckLabel: string;
+  partners: ('pilotinstitute' | 'dronepilotgs' | 'skywatch' | 'bhdrones' | 'sportys')[];
+}
+
+const SKIP_PROFILES: Record<string, SkipProfile> = {
+  'chart107-vs-pilot-institute': {
+    skipLeft:
+      'Skip Chart107 as your sole study tool if you have zero prior aviation vocabulary and retain rules far better by watching 15+ hours of structured instructor video lessons.',
+    skipRight:
+      'Skip Pilot Institute ($159-$249) if you already grasp maps and basic physics, want to study in one focused weekend, and prefer interactive METAR/chart drills over long video playlists.',
+    deckHref: '/?mode=drill',
+    deckLabel: 'Run Free Timed Part 107 Drill ->',
+    partners: ['pilotinstitute', 'sportys'],
+  },
+  'chart107-vs-drone-pilot-ground-school': {
+    skipLeft:
+      'Skip Chart107 ($29) if your employer is reimbursing a $299 academy invoice or you want direct email coaching from human instructors on every missed question.',
+    skipRight:
+      'Skip Drone Pilot Ground School ($299) if you are self-funding your drone side business and want to keep total prep plus the $175 PSI exam fee near $204.',
+    deckHref: '/?mode=metar',
+    deckLabel: 'Test Live METAR Weather Lab Free ->',
+    partners: ['dronepilotgs', 'pilotinstitute'],
+  },
+  'part-107-vs-trust-recreational': {
+    skipLeft:
+      'Skip FAA Part 107 ($175 PSI exam) if you strictly fly for personal hobby enjoyment and will never hand footage to a realtor, contractor, employer, or monetized video channel.',
+    skipRight:
+      'Skip TRUST for any commercial or business-adjacent mission: even unpaid roof checks, church event footage, or monetized social posts trigger FAA Part 107 enforcement.',
+    deckHref: '/?mode=drill',
+    deckLabel: 'Start 14 CFR Part 107 Practice Drill ->',
+    partners: ['pilotinstitute', 'skywatch'],
+  },
+  'laanc-vs-dronezone-waiver': {
+    skipLeft:
+      'Skip LAANC if your mission sits inside a 0-foot UASFM grid square near a runway, requires altitude above the published grid ceiling, or involves a 14 CFR 107.205 operational waiver.',
+    skipRight:
+      'Skip manual FAA DroneZone airspace requests (up to 90 days) when a standard LAANC app clears your Class B, C, D, or E surface flight automatically in under 60 seconds.',
+    deckHref: '/?mode=airspace',
+    deckLabel: 'Inspect Airspace Floors Live ->',
+    partners: ['skywatch', 'sportys'],
+  },
+  'class-e-surface-vs-700-agl': {
+    skipLeft:
+      'Skip launching without ATC authorization inside a dashed magenta circle even when no control tower exists: Class E surface areas strictly require LAANC or DroneZone approval under 14 CFR 107.41.',
+    skipRight:
+      'Skip filing unnecessary airspace requests inside a faded magenta vignette below 400 ft AGL: the shaded band starts at 700 ft AGL, leaving 0 to 699 ft AGL as uncontrolled Class G.',
+    deckHref: '/?mode=airspace',
+    deckLabel: 'Practice Class E Chart Rules ->',
+    partners: ['sportys', 'pilotinstitute'],
+  },
+};
+
+const profile: SkipProfile = SKIP_PROFILES[comp.slug] || {
+  skipLeft: comp.whoShouldSkip,
+  skipRight: `Skip ${comp.rightName} if its extra cost or friction slows down your exam timeline without solving a real gap.`,
+  deckHref: '/?mode=drill',
+  deckLabel: 'Launch Interactive Flight Deck ->',
+  partners: ['pilotinstitute', 'dronepilotgs'],
+};
+
+const partnerCards = profile.partners
+  .map((slug) => SITE.defaultAffiliates.find((a) => a.slug === slug))
+  .filter((a): a is (typeof SITE.defaultAffiliates)[number] => Boolean(a));
+
+const otherComparisons = COMPARISONS.filter((c) => c.slug !== comp.slug);
+
+const articleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: comp.title,
+  description: comp.metaDesc,
+  url: canonical,
+  dateModified: '2026-12-14',
+  author: { '@type': 'Organization', name: SITE.name, url: SITE.url },
+  publisher: {
+    '@type': 'Organization',
+    name: SITE.name,
+    url: SITE.url,
+    logo: { '@type': 'ImageObject', url: `${SITE.url}/og-cover.png` },
+  },
+};
+
+const breadcrumbLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Flight Deck', item: `${SITE.url}/` },
+    { '@type': 'ListItem', position: 2, name: 'Comparisons', item: `${SITE.url}/compare/` },
+    { '@type': 'ListItem', position: 3, name: `${comp.leftName} vs ${comp.rightName}`, item: canonical },
+  ],
+};
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: comp.faqs.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+
+const compareNextSteps = [
+  {
+    href: profile.deckHref,
+    label: 'Interactive Flight Deck',
+    title: profile.deckLabel.replace(/\s*->\s*$/, ''),
+    desc: 'Test Chart107 directly in your browser with zero login or signup wall.',
+  },
+  {
+    href: '/ct-8080-2h/',
+    label: 'Visual Supplement · 12 Plates',
+    title: 'FAA CT-8080-2H Chart & Diagram Gallery',
+    desc: 'Preview all 12 unannotated FAA sectional, runway, and aerodynamic figures.',
+  },
+  {
+    href: '/pricing/',
+    label: `${SITE.priceDisplay} One-Time Pass`,
+    title: 'Inspect Sample Cram PDF & Full Pass',
+    desc: 'Download the free 1-page sample or unlock 96 Qs, 60-Q mocks & 4-page Cram PDF.',
+  },
+];
+---
+
+<BaseLayout
+  title={safeTitle}
+  description={comp.metaDesc}
+  canonical={canonical}
+  pageType="compare_detail"
+  nextSteps={compareNextSteps}
+  jsonLd={[articleLd, breadcrumbLd, faqLd]}
+>
+  <article class="mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-14 space-y-10">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+      <a href="/" class="hover:underline" style="color: var(--muted);">Flight Deck</a>
+      <span style="color: var(--border);">/</span>
+      <a href="/compare/" class="hover:underline" style="color: var(--muted);">Compare</a>
+      <span style="color: var(--border);">/</span>
+      <span style="color: var(--accent);">{comp.leftName} vs {comp.rightName}</span>
+    </nav>
+
+    <header class="space-y-6" data-track-sec="compare_verdict">
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
+          <span
+            class="px-3 py-1 rounded-full font-semibold"
+            style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+          >
+            2026 FAA Part 107 Matchup
+          </span>
+          <span style="color: var(--muted);">
+            {comp.leftName} vs {comp.rightName}
+          </span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08]" style="color: var(--ink);">
+          {comp.title}
+        </h1>
+      </div>
+
+      <!-- Direct Winner Verdict in the Top 3 Lines -->
+      <div
+        class="hud-glass rounded-3xl p-6 sm:p-7 space-y-5"
+        style="border-left: 4px solid var(--accent);"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span
+            class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] px-3 py-1 rounded-full"
+            style="background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);"
+          >
+            Direct Winner Verdict
+          </span>
+          <span class="font-mono text-xs font-semibold" style="color: var(--ink);">
+            {comp.verdictBadge}
+          </span>
+        </div>
+
+        <p class="text-sm sm:text-base leading-relaxed font-medium" style="color: var(--ink);">
+          {comp.winnerSummary}
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <a
+            href={profile.deckHref}
+            class="ui-btn-primary spring-press inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-mono font-semibold uppercase tracking-wider"
+          >
+            {profile.deckLabel}
+          </a>
+          <a
+            href={comp.studioHref}
+            class="spring-press inline-flex items-center justify-center px-4 py-3 rounded-xl text-xs font-mono font-semibold uppercase tracking-wider"
+            style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+          >
+            {comp.studioLabel}
+          </a>
+          <a
+            href="#comparison-table"
+            class="text-xs font-mono font-medium hover:underline px-2 py-2"
+            style="color: var(--muted);"
+          >
+            Jump to Table &darr;
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Side-by-Side Feature & Pricing Comparison Table -->
+    <section id="comparison-table" class="space-y-4" data-track-sec="compare_table">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <h2 class="text-2xl sm:text-3xl font-bold" style="color: var(--ink);">
+          Side-by-Side Feature &amp; Pricing Breakdown
+        </h2>
+        <span class="font-mono text-[11px] uppercase tracking-wider" style="color: var(--muted);">
+          14 CFR Part 107 &middot; Verified 2026 Terms
+        </span>
+      </div>
+
+      <div class="hud-glass rounded-2xl overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[600px]">
+          <thead>
+            <tr style="background: var(--surface-alt); border-bottom: 1px solid var(--border);">
+              <th class="py-3.5 px-4 font-mono text-[11px] uppercase tracking-wider" style="color: var(--muted);">
+                Criterion
+              </th>
+              <th class="py-3.5 px-4 font-mono text-[11px] uppercase tracking-wider" style="color: var(--ink);">
+                {comp.leftName}
+              </th>
+              <th class="py-3.5 px-4 font-mono text-[11px] uppercase tracking-wider" style="color: var(--ink);">
+                {comp.rightName}
+              </th>
+              <th class="py-3.5 px-4 font-mono text-[11px] uppercase tracking-wider text-right" style="color: var(--muted);">
+                Winner
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {comp.rows.map((row) => (
+              <tr style="border-bottom: 1px solid var(--border);">
+                <td class="py-4 px-4 text-xs sm:text-sm font-semibold align-top" style="color: var(--ink);">
+                  {row.criterion}
+                </td>
+                <td
+                  class="py-4 px-4 text-xs sm:text-sm align-top leading-relaxed"
+                  style={`color: ${row.winner === 'left' ? 'var(--ink)' : 'var(--muted)'}; font-weight: ${row.winner === 'left' ? '600' : '400'};`}
+                >
+                  {row.left}
+                </td>
+                <td
+                  class="py-4 px-4 text-xs sm:text-sm align-top leading-relaxed"
+                  style={`color: ${row.winner === 'right' ? 'var(--ink)' : 'var(--muted)'}; font-weight: ${row.winner === 'right' ? '600' : '400'};`}
+                >
+                  {row.right}
+                </td>
+                <td class="py-4 px-4 align-top text-right whitespace-nowrap">
+                  {row.winner === 'left' ? (
+                    <span
+                      class="inline-block px-2.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-wider font-bold"
+                      style="background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);"
+                    >
+                      {comp.leftName}
+                    </span>
+                  ) : row.winner === 'right' ? (
+                    <span
+                      class="inline-block px-2.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-wider font-bold"
+                      style="background: var(--ok-bg); color: var(--ok-ink);"
+                    >
+                      {comp.rightName}
+                    </span>
+                  ) : (
+                    <span
+                      class="inline-block px-2.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-wider"
+                      style="background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border);"
+                    >
+                      Tie
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Decisive Who Should Skip Each Option -->
+    <section class="space-y-4" data-track-sec="compare_who_should_skip">
+      <div class="space-y-1">
+        <span class="font-mono text-[11px] uppercase tracking-[0.14em]" style="color: var(--err-ink);">
+          Decisive Walk-Away Rules
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-bold" style="color: var(--ink);">
+          Who Should Skip Each Option
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div
+          class="hud-glass rounded-2xl p-6 space-y-2.5"
+          style="border-top: 3px solid var(--accent);"
+        >
+          <span class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--accent);">
+            When to Skip {comp.leftName}
+          </span>
+          <p class="text-sm leading-relaxed" style="color: var(--ink);">
+            {profile.skipLeft}
+          </p>
+        </div>
+
+        <div
+          class="hud-glass rounded-2xl p-6 space-y-2.5"
+          style="border-top: 3px solid var(--warn-ink);"
+        >
+          <span class="font-mono text-[11px] font-bold uppercase tracking-wider" style="color: var(--warn-ink);">
+            When to Skip {comp.rightName}
+          </span>
+          <p class="text-sm leading-relaxed" style="color: var(--ink);">
+            {profile.skipRight}
+          </p>
+        </div>
+      </div>
+
+      <div
+        class="rounded-2xl p-5 text-sm leading-relaxed"
+        style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);"
+      >
+        <strong style="color: var(--ink);">Bottom Line Rule:</strong> {comp.whoShouldSkip}
+      </div>
+    </section>
+
+    <!-- Contextual FTC-Disclosed Partner Cards + Chart107 Exam Pass -->
+    <section class="hud-glass rounded-3xl p-6 sm:p-8 space-y-6" data-track-sec="compare_partners">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-4" style="border-bottom: 1px solid var(--border);">
+        <div class="space-y-1">
+          <span class="font-mono text-[10px] uppercase tracking-[0.14em]" style="color: var(--accent);">
+            Vetted Aviation Prep, Charts &amp; Insurance
+          </span>
+          <h2 class="text-2xl font-bold" style="color: var(--ink);">
+            Next Steps &amp; Recommended Part 107 Resources
+          </h2>
+        </div>
+        <a href="/pricing/" class="font-mono text-xs font-semibold hover:underline" style="color: var(--accent);">
+          Compare $29 Full Exam Pass &rarr;
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          class="rounded-2xl p-5 flex flex-col justify-between gap-4"
+          style="background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));"
+        >
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+              <span class="px-2 py-0.5 rounded-full font-bold" style="background: var(--accent); color: var(--accent-ink);">
+                Fastest ROI
+              </span>
+              <span style="color: var(--ink);">$29 one-time</span>
+            </div>
+            <h3 class="text-base font-bold" style="color: var(--ink);">
+              {SITE.productName}
+            </h3>
+            <p class="text-xs leading-relaxed" style="color: var(--muted);">
+              Unlock all 96 ACS questions, 12 CT-8080-2H visuals, unlimited 60-Q timed PSI mocks, METAR + TAF multi-period decoding, and the personalized 4-page Cram PDF with a 14-day refund guarantee.
+            </p>
+          </div>
+          <a
+            href="/pricing/"
+            class="ui-btn-primary spring-press block w-full text-center px-4 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider"
+          >
+            Unlock $29 Pass &rarr;
+          </a>
+        </div>
+
+        {partnerCards.map((partner) => (
+          <div
+            class="rounded-2xl p-5 flex flex-col justify-between gap-4"
+            style="background: var(--surface-alt); border: 1px solid var(--border);"
+          >
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+                <span
+                  class="px-2 py-0.5 rounded-full font-semibold"
+                  style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+                >
+                  {partner.badge}
+                </span>
+                <span style="color: var(--muted);">{partner.priceHint}</span>
+              </div>
+              <h3 class="text-base font-bold" style="color: var(--ink);">
+                {partner.name}
+              </h3>
+              <p class="text-xs leading-relaxed" style="color: var(--muted);">
+                {partner.desc}
+              </p>
+            </div>
+            <a
+              href={`/api/go?p=${partner.slug}&pos=compare_${comp.slug}`}
+              target="_blank"
+              rel="sponsored nofollow noopener"
+              class="spring-press block w-full text-center px-4 py-2.5 rounded-xl font-mono text-xs font-semibold uppercase tracking-wider"
+              style="background: var(--surface); border: 1px solid var(--border); color: var(--ink);"
+            >
+              {partner.ctaLabel}
+            </a>
+          </div>
+        ))}
+      </div>
+
+      <p class="text-[11px] leading-relaxed" style="color: var(--muted);">
+        FTC Disclosure: Chart107 is supported by our optional $29 one-time Exam Pass and vetted aviation partner links routed through <code>/api/go</code> with <code>rel="sponsored nofollow noopener"</code>. If you purchase a course, chart book, drone kit, or COI insurance through a partner link, we may earn a referral commission at zero additional cost to you.
+      </p>
+    </section>
+
+    <!-- FAQs -->
+    <section class="space-y-4" data-track-sec="compare_faq">
+      <h2 class="text-2xl font-bold" style="color: var(--ink);">
+        Frequently Asked Questions
+      </h2>
+      <div class="space-y-3">
+        {comp.faqs.map((faq) => (
+          <details class="hud-glass rounded-2xl p-5" open>
+            <summary class="cursor-pointer font-semibold text-sm sm:text-base" style="color: var(--ink);">
+              {faq.q}
+            </summary>
+            <p class="mt-2.5 text-sm leading-relaxed" style="color: var(--muted);">
+              {faq.a}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <!-- More Comparisons -->
+    <section class="space-y-4" data-track-sec="compare_related">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xl font-bold" style="color: var(--ink);">More Part 107 Comparisons</h2>
+        <a href="/compare/" class="font-mono text-xs hover:underline" style="color: var(--accent);">
+          View All {COMPARISONS.length} &rarr;
+        </a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {otherComparisons.map((item) => (
+          <a
+            href={`/compare/${item.slug}/`}
+            class="hud-glass rounded-2xl p-5 space-y-2 block transition hover:translate-y-[-2px]"
+          >
+            <div class="font-mono text-[10px] uppercase tracking-wider" style="color: var(--accent);">
+              {item.verdictBadge}
+            </div>
+            <div class="text-base font-bold" style="color: var(--ink);">
+              {item.title}
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>

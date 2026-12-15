@@ -1,0 +1,86 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config/site';
+---
+<BaseLayout
+  title={`Page Not Found | ${SITE.name}`}
+  description={`The requested page on ${SITE.name} could not be found. Return to the live FAA Part 107 Flight Deck, METAR decoder, or airspace guide.`}
+  noindex={true}
+  pageType="404"
+>
+  <section class="mx-auto max-w-3xl px-4 py-16 sm:py-24">
+    <div class="hud-glass rounded-3xl p-8 sm:p-10 text-center space-y-6">
+      <div
+        class="inline-flex items-center gap-2 px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-widest"
+        style="background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);"
+      >
+        HTTP 404 &middot; Waypoint Not Found
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight" style="color: var(--ink);">
+        That Chart Waypoint Does Not Exist
+      </h1>
+
+      <p class="text-sm sm:text-base max-w-xl mx-auto leading-relaxed" style="color: var(--muted);">
+        The URL you requested moved or was mistyped. Jump back to the interactive FAA Part 107 Flight Deck or select one of our core study tools below.
+      </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-2 font-mono text-xs">
+        <a href="/" class="ui-btn-primary spring-press px-5 py-3 font-semibold uppercase tracking-wider">
+          Flight Deck Home &rarr;
+        </a>
+        <a
+          href="/metar/"
+          class="spring-press px-4 py-3 rounded-xl font-semibold uppercase tracking-wider"
+          style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+        >
+          METAR Decoder
+        </a>
+        <a
+          href="/airspace/"
+          class="spring-press px-4 py-3 rounded-xl font-semibold uppercase tracking-wider"
+          style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+        >
+          Airspace Classes
+        </a>
+        <a
+          href="/topics/"
+          class="spring-press px-4 py-3 rounded-xl font-semibold uppercase tracking-wider"
+          style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+        >
+          ACS Topics
+        </a>
+        <a
+          href="/pricing/"
+          class="spring-press px-4 py-3 rounded-xl font-semibold uppercase tracking-wider"
+          style="background: var(--surface-alt); border: 1px solid var(--border); color: var(--ink);"
+        >
+          $29 Exam Pass
+        </a>
+      </div>
+
+      <div class="pt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-mono" style="color: var(--muted);">
+        <a href="/compare/" class="hover:underline">Comparisons</a>
+        <span>&middot;</span>
+        <a href="/briefings/" class="hover:underline">Study Briefings</a>
+        <span>&middot;</span>
+        <a href="/contact/" class="hover:underline">Contact Support</a>
+      </div>
+    </div>
+  </section>
+  <script is:inline>
+    (function () {
+      try {
+        var n = Number(sessionStorage.getItem('_404_cnt') || '0');
+        if (n >= 5) return;
+        sessionStorage.setItem('_404_cnt', String(n + 1));
+      } catch (e) {}
+      fetch('/api/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ type: 'not_found', path: location.pathname }),
+      }).catch(function () {});
+    })();
+  </script>
+</BaseLayout>
